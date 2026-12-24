@@ -27,19 +27,23 @@ function act(game, action, body) {
   return null
 }
 
-function viewFor(game, { id, host }, online, joinUrl) {
+// The line somebody is closest to, as [cell, marked] pairs. Not worth showing for a full card.
+const near = (game, p) => (game.pattern === 'line' ? bingo.nearest(game, p).cells.map((i) => [i, p.marks.includes(i)]) : null)
+
+function viewFor(game, { id, host }, online, joinUrl, screens) {
   const { round, pattern, called, winners } = game
   const base = { round, pattern, called, paused: bingo.paused(game), rolling: Boolean(game.rollAt), winners: winners.map(({ id: _, ...w }) => w) }
   if (host) {
     const players = Object.entries(game.players).map(([pid, p]) => ({
       id: pid, name: p.name, wins: p.wins, left: bingo.missing(game, p), online: online.has(pid),
+      streak: bingo.streak(game, p), near: near(game, p),
     }))
-    return { ...base, players, joinUrl }
+    return { ...base, players, joinUrl, screens }
   }
   const p = Object.hasOwn(game.players, id) ? game.players[id] : null
   if (!p) return { gone: true }
   const won = winners.some((w) => w.id === id && w.pattern === pattern)
-  return { ...base, me: { name: p.name, card: p.card, marks: p.marks, auto: p.auto, left: bingo.missing(game, p), won } }
+  return { ...base, me: { name: p.name, card: p.card, marks: p.marks, auto: p.auto, left: bingo.missing(game, p), near: near(game, p), streak: bingo.streak(game, p), won } }
 }
 
 async function readBody(req) {
@@ -63,7 +67,7 @@ export function createApp({ store, joinUrl, pollMs = 0, streamMs = 0 }) {
 
   function send(stream, game) {
     const online = new Set([...elsewhere, ...[...streams].map((s) => s.id)])
-    const message = JSON.stringify(viewFor(game, stream, online, joinUrl()))
+    const message = JSON.stringify(viewFor(game, stream, online, joinUrl(), [...streams].filter((s) => s.host).length))
     if (message === stream.last) return
     stream.last = message
     stream.res.write(`data: ${message}\n\n`)

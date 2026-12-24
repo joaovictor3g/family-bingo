@@ -97,3 +97,23 @@ test('the lever: one pull at a time, the ball drops when due, a win stops it', (
   assert.equal(b.claim(g, id).ok, true)
   assert.equal(g.rollAt, null)
 })
+
+test('the nearest line is found, whichever way it runs', () => {
+  for (const cells of [[5, 6, 7, 8, 9], [1, 6, 11, 16, 21], [4, 8, 12, 16, 20]]) {
+    const { g, ps: [p] } = setup()
+    callCells(g, p, cells.slice(0, 4))
+    assert.deepEqual(b.nearest(g, p), { cells, left: 1 })
+  }
+})
+
+test('streaks count the latest numbers in a row that are on the card', () => {
+  const { g, ps: [p] } = setup()
+  const other = Array.from({ length: 75 }, (_, i) => i + 1).filter((n) => !p.card.includes(n))
+  assert.equal(b.streak(g, p), 0)
+  g.called.push(p.card[0], p.card[7])
+  assert.equal(b.streak(g, p), 2)
+  g.called.push(other[0])
+  assert.equal(b.streak(g, p), 0)
+  g.called.push(p.card[1], p.card[2], p.card[3])
+  assert.equal(b.streak(g, p), 3)
+})

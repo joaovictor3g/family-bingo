@@ -9,7 +9,7 @@ import { fileStore } from './server/file-store.js'
 
 const PORT = Number(process.env.PORT ?? 2412)
 const DIST = join(import.meta.dirname, 'dist')
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml' }
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' }
 
 // Looked up every time: the laptop may change Wi-Fi while the game is open.
 function lanAddress() {

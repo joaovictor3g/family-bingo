@@ -4,3 +4,4 @@ dist
 .env*
 .vercel
 .DS_Store
+scripts/audio/.work

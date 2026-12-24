@@ -1,5 +1,5 @@
 import NoSleep from 'nosleep.js'
-import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, REVEAL_MS, setHTML, store, t, winnersText, withReveal } from './shared.js'
+import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, setHTML, store, t, winnersText, withReveal } from './shared.js'
 
 const app = $('app')
 let id = store.get('player')
@@ -21,7 +21,7 @@ function showJoin() {
         <p id="error" role="alert" class="min-h-9 pt-2 text-lg font-bold"></p>
         <button class="mt-2 w-full bg-ink py-5 text-2xl font-bold text-paper">${t.join}</button>
       </form>
-      <p class="px-5 pt-4 text-lg">${langButton}</p>
+      <p class="flex items-center justify-between px-5 pt-4 text-lg">${langButton}<span class="text-base text-faint">${version}</span></p>
     </main>`
   $('form').onsubmit = async (e) => {
     e.preventDefault()
@@ -41,7 +41,7 @@ function showJoin() {
 
 function showGame() {
   app.innerHTML = `
-    <main id="game" class="mx-auto flex h-dvh min-h-[30rem] max-w-lg flex-col">
+    <main id="game" class="relative overflow-x-clip mx-auto flex h-dvh min-h-[30rem] max-w-lg flex-col">
       <section id="calls" aria-live="polite" class="h-32 shrink-0 overflow-hidden"></section>
       <div class="poster grid shrink-0 grid-cols-5 border-y-2 border-ink text-center text-4xl" aria-hidden="true">
         ${LETTERS.map((l, i) => `<div class="pt-2 pb-1 ${COLORS[i]} ${i ? 'border-l-2' : ''}">${l}</div>`).join('')}
@@ -88,7 +88,7 @@ function renderNote() {
   if (!state || !$('calls')) return
   const { me, called, paused } = state
   const last = called.at(-1)
-  const goal = `<p class="flex justify-between gap-3 px-4 pt-2 text-base font-bold"><span class="truncate">${esc(me.name)}</span><span class="shrink-0">${state.pattern === 'full' ? t.aimFull : t.aimLine}</span></p>`
+  const goal = `<p class="flex justify-between gap-3 px-4 pt-2 text-base font-bold"><span class="truncate">${esc(me.name)}</span><span class="shrink-0">${t.aim[state.pattern]}</span></p>`
   const say = (big, small = '', size = 'text-[2.6rem] leading-[0.9]') => `${goal}<div class="px-4 pt-3"><p class="poster ${size} text-balance">${esc(big)}</p><p class="pt-1 text-base leading-tight font-bold">${small}</p></div>`
 
   // One strip, one message: trouble first, then a reply to a tap, then the win, then the number.
@@ -96,7 +96,7 @@ function renderNote() {
   $('note').textContent = message
   let html
   if (message) html = say(message)
-  else if (paused) html = me.won ? say(t.youWon, '', 'text-[5.4rem]') : say(winnersText(state), me.left === 0 ? t.tie : '')
+  else if (paused) html = me.won ? say(t.youWon, '', 'text-[min(5.4rem,18.5vw)] whitespace-nowrap') : say(winnersText(state), me.left === 0 ? t.tie : '')
   else if (state.rolling) html = say(t.rolling, '', 'text-[5.4rem]')
   else if (!last) html = say(t.wait)
   else html = `${goal}
@@ -106,6 +106,46 @@ function renderNote() {
     </div>`
   $('calls').className = `h-32 shrink-0 overflow-hidden ${last ? COLORS[column(last)] : 'bg-i'}`
   setHTML($('calls'), html)
+}
+
+// A cheer across the bottom, clear of the number and the card.
+function cheer(message) {
+  document.querySelector('.cheer')?.remove()
+  const band = Object.assign(document.createElement('p'), { textContent: message, className: 'cheer poster pointer-events-none absolute -inset-x-3 bottom-9 z-10 -rotate-2 bg-ink pt-6 pb-5 text-center text-6xl text-i' })
+  $('game').append(band)
+  navigator.vibrate?.([40, 60, 40])
+  if (still.matches) return setTimeout(() => band.remove(), 1600)
+  band.animate([
+    { transform: 'translateX(-110%) rotate(-2deg)', easing: 'cubic-bezier(.2,.8,.3,1)' }, { transform: 'rotate(-2deg) scale(1.06)', offset: 0.16 }, { transform: 'rotate(-2deg)', offset: 0.24 },
+    { transform: 'rotate(-2deg)', offset: 0.86, easing: 'ease-in' }, { transform: 'translateX(110%) rotate(-2deg)' },
+  ], { duration: 1900 }).onfinish = () => band.remove()
+}
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+
+// A finished line lights up cell by cell, in the direction it runs.
+function lightUp(cells) {
+  if (still.matches) return
+  cells.forEach((i, k) => {
+    const el = $('card').children[i]
+    el.animate([{}, { transform: 'scale(1.28)', zIndex: 10, offset: 0.4 }, {}], { delay: k * 90, duration: 420, easing: 'ease-out' })
+    const box = el.getBoundingClientRect()
+    const ring = Object.assign(document.createElement('i'), { className: 'pointer-events-none fixed z-10 rounded-full border-4 border-ink' })
+    Object.assign(ring.style, { left: `${box.left + box.width / 2 - 40}px`, top: `${box.top + box.height / 2 - 40}px`, width: '80px', height: '80px' })
+    document.body.append(ring)
+    ring.animate([{ transform: 'scale(0.4)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 520, delay: k * 90, easing: 'ease-out', fill: 'both' }).onfinish = () => ring.remove()
+  })
+}
+
+// What changed for this card since the last update.
+function react(before) {
+  const { me, called, paused, pattern, round } = state
+  if (!before || paused || before.round !== round || before.pattern !== pattern) return
+  if (me.left === 0 && before.me.left > 0) {
+    document.querySelector('.cheer')?.remove() // the BINGO button is what matters now
+    if (me.near) lightUp(me.near.map(([i]) => i))
+    navigator.vibrate?.([80, 50, 160])
+  } else if (me.left === 1 && before.me.left > 1) cheer(t.oneToGo)
+  else if (called.length > before.called.length && me.streak > 1 && me.left > 0) cheer(t.inARow(me.streak))
 }
 
 async function tap(el, cell) {
@@ -141,6 +181,10 @@ function render() {
     const marked = me.marks.includes(i)
     const n = me.card[i]
     el.setAttribute('aria-pressed', marked)
+    // One to go, or done: the line stands out, and the cell it is waiting for blinks.
+    const inLine = me.left <= 1 && me.near?.some(([cell]) => cell === i)
+    el.classList.toggle('bg-i', Boolean(inLine))
+    el.classList.toggle('animate-wait', Boolean(inLine && !marked))
     el.setAttribute('aria-label', n ? `${LETTERS[i % 5]} ${n}` : 'Free')
     setHTML(el, marked
       ? `<span class="absolute inset-0 animate-stamp">${bean(i)}</span><span class="relative text-[0.64em] text-paper">${n || ''}</span>`
@@ -166,8 +210,10 @@ function start() {
     }
     if (!state) showGame()
     if (state && next.round !== state.round) flash = ''
+    const before = state
     state = next
     render()
+    react(before)
   }), (ok) => {
     online = ok
     renderNote()

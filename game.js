@@ -10,7 +10,9 @@ const LINES = [
   [0, 6, 12, 18, 24],
   [4, 8, 12, 16, 20],
 ]
-const FULL = [[...Array(25).keys()]]
+const GOALS = { line: LINES, full: [[...Array(25).keys()]] }
+// A game starts at one of these and may go on to the next.
+const ORDER = Object.keys(GOALS)
 
 function sample(pool, count) {
   const a = [...pool]
@@ -36,12 +38,23 @@ export function newGame() {
   return { hostKey: randomUUID().slice(0, 8), round: 1, startWith: 'line', pattern: 'line', called: [], rollAt: null, players: {}, winners: [] }
 }
 
-const goals = (game) => (game.pattern === 'full' ? FULL : LINES)
+const goals = (game) => GOALS[game.pattern]
 
 // Fewest cells still needed for the current pattern; 0 means bingo.
-export function missing(game, player) {
+export const missing = (game, player) => nearest(game, player).left
+
+// The row, column or diagonal that is closest to done.
+export function nearest(game, player) {
   const marked = new Set(player.marks)
-  return Math.min(...goals(game).map((g) => g.filter((i) => !marked.has(i)).length))
+  return goals(game)
+    .map((cells) => ({ cells, left: cells.filter((i) => !marked.has(i)).length }))
+    .reduce((best, g) => (g.left < best.left ? g : best))
+}
+
+// How many of the latest numbers in a row were on this card.
+export function streak(game, player) {
+  const miss = game.called.findLastIndex((n) => !player.card.includes(n))
+  return game.called.length - 1 - miss
 }
 
 // Someone has won the current pattern: no more numbers until the caller decides what's next.
@@ -113,12 +126,13 @@ export function settle(game, now) {
 }
 
 export function setPattern(game, pattern) {
-  if (game.called.length || !['line', 'full'].includes(pattern)) return
+  if (game.called.length || !ORDER.includes(pattern)) return
   game.startWith = game.pattern = pattern
 }
 
 export function playOn(game) {
-  if (game.pattern === 'line' && paused(game)) game.pattern = 'full'
+  const next = ORDER[ORDER.indexOf(game.pattern) + 1]
+  if (next && paused(game)) game.pattern = next
 }
 
 export function newRound(game) {

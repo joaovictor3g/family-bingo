@@ -13,30 +13,32 @@ const text = {
   en: {
     yourName: 'Your name', join: 'Get my card', taken: 'Someone is already using that name. Add an initial.', noName: 'Type your name first.',
     offline: 'Reconnecting…', failed: online ? 'No answer from the game. Check your connection.' : 'No answer from the game. Check you are on the same Wi-Fi.', tooMany: 'The game is full.',
-    wait: 'Waiting for the first number', aimLine: 'Goal: one line', aimFull: 'Goal: full card',
+    wait: 'Waiting for the first number', aim: { line: 'Goal: one line', full: 'Goal: full card' },
+    goal: { line: 'Any line!', full: 'Now, the full card!' }, inARow: (n) => `${n} in a row!`, oneToGo: '1 to go!',
     auto: 'Mark numbers for me', notCalled: 'has not been called', toGo: (n) => `Not yet: ${n} to go`,
-    youWon: 'You won!', won: (names, full) => `${names} got ${full ? 'the full card' : 'a line'}`, tie: 'If you have it too, tap BINGO now.',
+    youWon: 'You won!', won: (names, how) => `${names} got ${{ row: 'a line across', column: 'a line down', diagonal: 'a diagonal', full: 'the full card' }[how]}`, tie: 'If you have it too, tap BINGO now.',
     and: ' and ', scan: 'Scan it to get your card', sameWifi: online ? 'Wi-Fi or mobile data, both work. No camera? Type' : 'Phones must be on this Wi-Fi. No camera? Type',
     players: 'Players', nobody: 'Nobody yet', start: 'Call the first number', draw: 'Next number',
-    firstTo: 'Win with', line: 'A line, then full card', full: 'Full card only', called: (n) => `${n} of 75`,
-    toGoShort: (n) => `${n} to go`, ready: 'bingo!', playOn: 'Keep going for full card', newRound: 'New round',
+    firstTo: 'Win with', startWith: { line: 'A line any way, then full card', full: 'Full card only' }, called: (n) => `${n} of 75`,
+    toGoShort: (n) => `${n} to go`, ready: 'bingo!', playOn: { line: 'Keep going for full card' }, newRound: 'New round',
     sureNew: 'Start over with new cards for everyone?', sureKick: (n) => `Remove ${n} from the game?`, remove: 'Remove', allOut: 'All 75 numbers are out.',
-    voiceOn: 'Sound on', voiceOff: 'Sound off', rolling: 'Rolling…', lever: 'Pull the lever', keys: 'Shortcuts', close: 'Close',
-    keyDraw: 'Pull the lever', keyRepeat: 'Say the number again', keyPlayOn: 'Keep going for full card', keyNew: 'New round', keyPattern: 'Before starting: line first, or full card only', keySound: 'Sound on or off', keyFull: 'Full screen', keyHelp: 'This list', keySpace: 'Space', badKey: 'This link is not the caller’s link. Ask whoever set up the game for it.', round: 'Round', wins: 'wins', asleep: 'phone asleep',
+    sound: 'Sound', music: 'Music', wakeSound: 'Click anywhere to turn the music on.', rolling: 'Rolling…', lever: 'Pull the lever', keys: 'Shortcuts', close: 'Close',
+    keyDraw: 'Pull the lever', keyRepeat: 'Say the number again', keyPlayOn: 'Keep going after a win', keyNew: 'New round', keyPattern: 'Before starting: line first, or full card only', keySound: 'Sound on or off', keyMusic: 'Music on or off', keyFull: 'Full screen', keyHelp: 'This list', keySpace: 'Space', badKey: 'This link is not the caller’s link. Ask whoever set up the game for it.', round: 'Round', wins: 'wins', asleep: 'phone asleep',
   },
   pt: {
     yourName: 'Seu nome', join: 'Pegar minha cartela', taken: 'Esse nome já está em uso. Coloque uma inicial.', noName: 'Digite seu nome primeiro.',
     offline: 'Reconectando…', failed: online ? 'O jogo não respondeu. Veja sua conexão.' : 'O jogo não respondeu. Veja se está no mesmo Wi-Fi.', tooMany: 'O jogo está cheio.',
-    wait: 'Esperando o primeiro número', aimLine: 'Vale: uma linha', aimFull: 'Vale: cartela cheia',
+    wait: 'Esperando o primeiro número', aim: { line: 'Vale: uma linha', full: 'Vale: cartela cheia' },
+    goal: { line: 'Vale uma linha!', full: 'Agora, cartela cheia!' }, inARow: (n) => `${n} seguidos!`, oneToGo: 'Falta 1!',
     auto: 'Marcar os números para mim', notCalled: 'ainda não saiu', toGo: (n) => (n === 1 ? 'Ainda não: falta 1' : `Ainda não: faltam ${n}`),
-    youWon: 'Você ganhou!', won: (names, full, many) => `${names} ${many ? 'fecharam' : 'fechou'} ${full ? 'a cartela' : 'uma linha'}`, tie: 'Se você também fez, toque em BINGO agora.',
+    youWon: 'Você ganhou!', won: (names, how, many) => `${names} ${many ? 'fecharam' : 'fechou'} ${{ row: 'na horizontal', column: 'na vertical', diagonal: 'na diagonal', full: 'a cartela' }[how]}`, tie: 'Se você também fez, toque em BINGO agora.',
     and: ' e ', scan: 'Leia o código e pegue sua cartela', sameWifi: online ? 'Funciona no Wi-Fi ou nos dados móveis. Sem câmera? Digite' : 'O celular precisa estar neste Wi-Fi. Sem câmera? Digite',
     players: 'Jogadores', nobody: 'Ninguém ainda', start: 'Sortear o primeiro número', draw: 'Próximo número',
-    firstTo: 'Ganha com', line: 'Linha, depois cartela cheia', full: 'Só cartela cheia', called: (n) => `${n} de 75`,
-    toGoShort: (n) => (n === 1 ? 'falta 1' : `faltam ${n}`), ready: 'bingo!', playOn: 'Continuar até a cartela cheia', newRound: 'Nova rodada',
+    firstTo: 'Ganha com', startWith: { line: 'Linha em qualquer direção, depois cartela cheia', full: 'Só cartela cheia' }, called: (n) => `${n} de 75`,
+    toGoShort: (n) => (n === 1 ? 'falta 1' : `faltam ${n}`), ready: 'bingo!', playOn: { line: 'Continuar até a cartela cheia' }, newRound: 'Nova rodada',
     sureNew: 'Começar de novo com cartelas novas para todos?', sureKick: (n) => `Tirar ${n} do jogo?`, remove: 'Tirar', allOut: 'Todos os 75 números já saíram.',
-    voiceOn: 'Som ligado', voiceOff: 'Som desligado', rolling: 'Girando…', lever: 'Puxar a alavanca', keys: 'Atalhos', close: 'Fechar',
-    keyDraw: 'Puxar a alavanca', keyRepeat: 'Repetir o número', keyPlayOn: 'Continuar até a cartela cheia', keyNew: 'Nova rodada', keyPattern: 'Antes de começar: linha primeiro, ou só cartela cheia', keySound: 'Ligar ou desligar o som', keyFull: 'Tela cheia', keyHelp: 'Esta lista', keySpace: 'Espaço', badKey: 'Este não é o link de quem sorteia. Peça o link certo a quem preparou o jogo.', round: 'Rodada', wins: 'vitórias', asleep: 'celular bloqueado',
+    sound: 'Som', music: 'Música', wakeSound: 'Clique na tela para ligar a música.', rolling: 'Girando…', lever: 'Puxar a alavanca', keys: 'Atalhos', close: 'Fechar',
+    keyDraw: 'Puxar a alavanca', keyRepeat: 'Repetir o número', keyPlayOn: 'Continuar depois de uma vitória', keyNew: 'Nova rodada', keyPattern: 'Antes de começar: linha primeiro, ou só cartela cheia', keySound: 'Ligar ou desligar o som', keyMusic: 'Ligar ou desligar a música', keyFull: 'Tela cheia', keyHelp: 'Esta lista', keySpace: 'Espaço', badKey: 'Este não é o link de quem sorteia. Peça o link certo a quem preparou o jogo.', round: 'Rodada', wins: 'vitórias', asleep: 'celular bloqueado',
   },
 }
 
@@ -49,6 +51,8 @@ export const store = {
 export const lang = store.get('lang') ?? 'pt'
 export const t = text[lang] ?? text.pt
 document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'
+
+export const version = `v${__VERSION__}`
 
 export const langButton = `<button data-lang class="py-2 underline underline-offset-4">${lang === 'pt' ? 'English' : 'Português'}</button>`
 document.addEventListener('click', (e) => {
@@ -105,10 +109,15 @@ export function listen(query, onState, onStatus) {
 
 export const currentWinners = (state) => state.winners.filter((w) => w.pattern === state.pattern)
 
+// Which way a line runs: across, down or diagonally.
+export const direction = (cells) => ({ 1: 'row', 5: 'column' })[cells[1] - cells[0]] ?? 'diagonal'
+
 export function winnersText(state) {
-  const names = currentWinners(state).map((w) => w.name)
+  const winners = currentWinners(state)
+  const names = winners.map((w) => w.name)
+  const how = state.pattern === 'full' ? 'full' : direction(winners[0].cells)
   const list = names.length > 1 ? names.slice(0, -1).join(', ') + t.and + names.at(-1) : names[0]
-  return t.won(list, state.pattern === 'full', names.length > 1)
+  return t.won(list, how, names.length > 1)
 }
 
 // Family bingo is marked with whatever is in the kitchen. Here, black beans.

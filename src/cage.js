@@ -1,11 +1,11 @@
 // The bingo cage: a wire globe on an axle between two A-frames, full of glossy balls with real 3D physics.
-// The lever is fixed to the axle, so pulling it is what turns the globe. The called ball drops onto a track, runs out
-// between the legs and knocks into the row of balls called before it. Everything stands on the top line of the board.
+// The lever is fixed to the axle, so pulling it is what turns the globe. The called ball drops into a glass pipe, runs
+// out between the legs and knocks into the row of balls called before it. Everything stands on the top line of the board.
 // One unit is the radius of the globe, which turns around x; +z points at the viewer.
 import {
-  CanvasTexture, CatmullRomCurve3, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
+  CanvasTexture, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   NeutralToneMapping, PerspectiveCamera, Plane, PMREMGenerator, Quaternion, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace,
-  TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
+  Curve, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -13,7 +13,7 @@ import { column, REVEAL_MS } from './shared.js'
 
 const BALL = 0.135
 const WALL = 1 - BALL - 0.02
-const FLOOR = -1.48 // the line everything stands on
+const FLOOR = -1.6 // the line everything stands on
 const GRAVITY = 8
 const STEP = 1 / 180
 const FRAME = 1.2 // the A-frames stand this far out on the axle
@@ -21,11 +21,23 @@ const LEVER = { x: 1.35, length: 0.98, lean: -0.32, swing: 2.1 }
 const SEAT = 1.64 // where a called ball stops, and the row behind it begins
 const PITCH = BALL * 2 + 0.006
 const seat = (i) => SEAT + i * PITCH
-// Height of a ball on the track: steep under the globe, level where it meets the line.
-const TRACK = { from: -1.17, to: FLOOR + BALL, end: 1.2 }
-const onTrack = (x) => {
-  const s = clamp(x / TRACK.end, 0, 1)
-  return TRACK.from + (TRACK.to - TRACK.from) * s * (2 - s)
+// The pipe goes down from the globe, round a bend and out over the feet of the frame. `s` is how far along it a ball is.
+const PIPE = { r: 0.168, top: -0.99, y: FLOOR + 0.06 + 0.168, bend: 0.34, mouth: 1.4 }
+const DOWN = PIPE.top - PIPE.y - PIPE.bend
+const ROUND = (Math.PI / 2) * PIPE.bend
+const along = (s) => {
+  if (s < DOWN) return [0, PIPE.top - s]
+  const angle = (s - DOWN) / PIPE.bend
+  if (s < DOWN + ROUND) return [PIPE.bend * (1 - Math.cos(angle)), PIPE.y + PIPE.bend * (1 - Math.sin(angle))]
+  return [PIPE.bend + s - DOWN - ROUND, PIPE.y]
+}
+const lengthTo = (x) => DOWN + ROUND + x - PIPE.bend
+// The ball lies on the bottom of the pipe, and hops down to the line at the end of it.
+const inPipe = (s) => {
+  const [x, y] = along(s)
+  const low = clamp((s - DOWN) / ROUND, 0, 1) * (PIPE.r - 0.012 - BALL)
+  const hop = clamp((x - PIPE.mouth) / 0.09, 0, 1) ** 2
+  return [x, (y - low) * (1 - hop) + (FLOOR + BALL) * hop]
 }
 const UNDERLINED = new Set([6, 9, 19, 61]) // read as another number upside down
 const UP = new Vector3(0, 1, 0)
@@ -72,6 +84,29 @@ const wire = (ink) => new ShaderMaterial({
     void main() { gl_FragColor = vec4(ink, mix(0.28, 1.0, smoothstep(-0.08, 0.02, near))); }`,
 })
 
+// Clear in the middle and inked where it curves away, which is how you draw glass with a pen.
+const glass = (ink) => new ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  uniforms: { ink: { value: ink } },
+  vertexShader: `
+    varying vec3 n; varying vec3 eye;
+    void main() {
+      vec4 p = modelViewMatrix * vec4(position, 1.0);
+      n = normalize(normalMatrix * normal);
+      eye = normalize(-p.xyz);
+      gl_Position = projectionMatrix * p;
+    }`,
+  fragmentShader: `
+    uniform vec3 ink; varying vec3 n; varying vec3 eye;
+    void main() {
+      vec3 m = normalize(n);
+      float edge = smoothstep(0.54, 0.63, 1.0 - abs(dot(m, normalize(eye))));
+      float shine = smoothstep(0.93, 0.965, dot(m, normalize(vec3(-0.35, 0.62, 0.7))));
+      gl_FragColor = vec4(mix(vec3(1.0), ink, edge), max(edge, mix(0.22, 0.75, shine)));
+    }`,
+})
+
 // A round bar between two points.
 function bar(a, b, r, r2 = r) {
   const from = new Vector3(...a)
@@ -103,15 +138,27 @@ function buildStage() {
     parts.push(drum(x, 0.105, 0.1), bar([side * 0.98, 0, 0], [x, 0, 0], 0.045), drum(side * 0.985, 0.13, 0.03))
   }
   parts.push(bar([FRAME, 0, 0], [LEVER.x, 0, 0], 0.045))
-  // Two rails for the ball to run on, held up by a post, and the ring it drops through.
-  const under = Math.sqrt((BALL + 0.013) ** 2 - 0.085 ** 2)
-  for (const z of [-0.085, 0.085]) {
-    const line = [new Vector3(-0.2, TRACK.from - 0.01, z), new Vector3(-0.17, TRACK.from - under + 0.045, z), new Vector3(-0.1, TRACK.from - under + 0.004, z)]
-    for (let i = 0; i <= 10; i++) line.push(new Vector3((i / 10) * (FRAME + 0.12), onTrack((i / 10) * (FRAME + 0.12)) - under, z))
-    parts.push(new TubeGeometry(new CatmullRomCurve3(line), 60, 0.015, 8))
+  // The pipe: a funnel under the globe, glass all the way, and a ring at each joint.
+  const ring = (s, r = PIPE.r + 0.012, thick = 0.022) => {
+    const [x, y] = along(s)
+    const lean = clamp((s - DOWN) / PIPE.bend, 0, Math.PI / 2)
+    parts.push(new TorusGeometry(r, thick, 12, 48).rotateX(Math.PI / 2).rotateZ(lean).translate(x, y, 0))
   }
-  parts.push(bar([-0.2, TRACK.from - 0.01, -0.092], [-0.2, TRACK.from - 0.01, 0.092], 0.015)) // the stop at the back
-  parts.push(bar([0, FLOOR, 0], [0, TRACK.from - under, 0], 0.03), bar([0, TRACK.from - under, -0.1], [0, TRACK.from - under, 0.1], 0.015))
+  ring(0.075)
+  ring(DOWN + ROUND)
+  ring(lengthTo(PIPE.mouth), PIPE.r + 0.02, 0.032)
+  parts.push(new TorusGeometry(0.25, 0.02, 12, 56).rotateX(Math.PI / 2).translate(0, PIPE.top + 0.02, 0))
+  const funnel = new Mesh(new CylinderGeometry(0.25, PIPE.r, 0.095, 48, 1, true).translate(0, PIPE.top - 0.03, 0), enamel.clone())
+  funnel.material.side = DoubleSide
+  const way = new (class extends Curve {
+    getPoint(t, target = new Vector3()) {
+      const [x, y] = along(0.07 + t * (lengthTo(PIPE.mouth) - 0.07))
+      return target.set(x, y, 0)
+    }
+  })()
+  const pipe = new Mesh(new TubeGeometry(way, 90, PIPE.r, 40), glass(raw))
+  pipe.renderOrder = 5
+  model.add(pipe, funnel)
   const frame = new Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed())), enamel)
   model.add(frame)
 
@@ -138,7 +185,7 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
   } catch {
     // No 3D on this device: the game goes on with the number alone.
     return {
-      lever: null, spot: null, plain: true, hold() {}, hover() {},
+      lever: null, spot: null, plain: true, hold() {}, hover() {}, cheer() {},
       set: ({ called }) => setGround(called.length ? column(called.at(-1)) : 1),
       eject: (n) => new Promise((done) => setTimeout(() => done(setGround(column(n))), 300)),
     }
@@ -214,6 +261,7 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
   let notch = 0
   let aside = 1 // 1 with room for the number, 0 at centre stage
   let views = null // where those two are
+  let hop = null // the last few balls jumping for joy: { at, count }
   let frame = 0
   let last = 0
   let quiet = 0
@@ -312,26 +360,28 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
     lineUp(called.slice(-seats).reverse().map((n) => all[n - 1]))
   }
 
-  // Drop, run down the track, knock the row along by one. In parts of REVEAL_MS.
+  // Drop into the pipe, run through it, knock the row along by one. In parts of REVEAL_MS.
   const DROP = 0.13
-  const RUN = 0.24
-  const KNOCK = 0.5
+  const RUN = 0.18
+  const KNOCK = 0.52
   const STILL = 0.66
   function travel(now) {
     const t = clamp((now - out.at) / REVEAL_MS, 0, 1)
     const { ball, start, turned, heard } = out
     const once = (name, when, play) => t >= when && !heard.has(name) && heard.add(name) && play()
+    const end = lengthTo(SEAT)
     if (t < RUN) {
       if (t < DROP) ball.p.lerpVectors(start, d.set(0, -WALL, 0), ease(t / DROP))
-      else ball.p.set(0, -WALL + (TRACK.from + WALL) * ((t - DROP) / (RUN - DROP)) ** 2, 0)
-      const first = facing(ball.p).premultiply(q.setFromAxisAngle(AHEAD, SEAT / BALL))
+      else ball.p.set(0, -WALL + (PIPE.top + WALL) * ((t - DROP) / (RUN - DROP)) ** 1.5, 0)
+      const first = facing(ball.p).premultiply(q.setFromAxisAngle(AHEAD, end / BALL))
       ball.mesh.quaternion.slerpQuaternions(turned, first, ease(t / RUN))
     } else {
       const slowing = clamp((t - KNOCK) / (STILL - KNOCK), 0, 1)
       const push = 1 - (1 - slowing) ** 2.4
-      const x = t < KNOCK ? (SEAT - PITCH) * ((t - RUN) / (KNOCK - RUN)) ** 1.6 : SEAT - PITCH * (1 - push)
-      upright(ball, x, (SEAT - x) / BALL) // rolls without slipping, and stops with its number the right way up
-      ball.p.y = onTrack(x)
+      const s = t < KNOCK ? (end - PITCH) * ((t - RUN) / (KNOCK - RUN)) ** 1.35 : end - PITCH * (1 - push)
+      const [x, y] = inPipe(s)
+      upright(ball, x, (end - s) / BALL) // rolls without slipping, and stops with its number the right way up
+      ball.p.y = y
       if (t >= KNOCK) {
         row.forEach((b, i) => {
           upright(b, seat(i) + PITCH * push, Math.PI * 2 * (1 - push))
@@ -339,8 +389,20 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
         })
       }
     }
-    once('track', RUN, () => (sound.clack(6), sound.roll((KNOCK - RUN) * REVEAL_MS / 1000)))
+    once('pipe', RUN, () => (sound.clack(6), sound.roll((KNOCK - RUN) * REVEAL_MS / 1000)))
     once('knock', KNOCK, () => row.forEach((_, i) => setTimeout(() => sound.clack(5 - i * 0.7), i * 38)))
+  }
+
+  function jump(now) {
+    const t = (now - hop.at) / 1000
+    const over = t > 1.5
+    row.slice(0, hop.count).forEach((b, i) => {
+      const own = clamp((t - i * 0.09) / 1.1, 0, 1)
+      const high = over ? 0 : Math.abs(Math.sin(own * Math.PI * 3)) * 0.62 * (1 - own) ** 1.2
+      upright(b, seat(i), over ? 0 : -Math.PI * 2 * ease(clamp(own * 3, 0, 1)))
+      b.p.y += high
+    })
+    if (over) hop = null
   }
 
   function screen(point) {
@@ -450,8 +512,9 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
     let fastest = 0
     for (let t = 0; t < dt; t += STEP) fastest = step()
     if (out) travel(now)
+    else if (hop) jump(now)
     renderer.render(scene, camera)
-    const busy = rolling || out || held !== null || spin > 0.02 || Math.abs(pull) > 0.003 || Math.abs(speed) > 0.02 || aside !== goal || fastest > 0.12
+    const busy = rolling || out || hop || held !== null || spin > 0.02 || Math.abs(pull) > 0.003 || Math.abs(speed) > 0.02 || aside !== goal || fastest > 0.12
     quiet = busy ? 0 : quiet + dt
     frame = quiet < 1.2 ? requestAnimationFrame(tick) : 0 // stop using the battery once all is still
   }
@@ -474,12 +537,18 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
       }
       drawn = called
       rolling = on && !calm.matches
+      if (starting) hop = null
       if (starting && pull < 0.6) slam = true
       setGround(called.length ? column(called.at(-1)) : 1)
       wake()
     },
     hold(amount) {
       held = amount
+      wake()
+    },
+    cheer(count) {
+      if (calm.matches) return
+      hop = { at: performance.now(), count }
       wake()
     },
     hover(on) {

@@ -27,9 +27,27 @@
   @keyframes stamp {
     from { transform: scale(1.18); }
   }
+  --animate-turn: turn 40s linear infinite;
+  --animate-ways: ways 2.4s step-end infinite;
+  --animate-wait: wait 0.9s step-end infinite;
+  --animate-blink: blink 0.7s step-end infinite;
   --animate-land: land 0.16s ease-in backwards;
   --animate-leave: leave 1ms 0.1s forwards;
 
+  @keyframes turn {
+    from { transform: translate(-50%, -50%); }
+    to { transform: translate(-50%, -50%) rotate(1turn); }
+  }
+  @keyframes ways {
+    0% { opacity: 1; }
+    33.3%, 100% { opacity: 0; }
+  }
+  @keyframes wait {
+    50% { background-color: var(--color-paper); }
+  }
+  @keyframes blink {
+    50% { opacity: 0.15; }
+  }
   @keyframes land {
     from { opacity: 0; transform: scale(2.2); }
   }
