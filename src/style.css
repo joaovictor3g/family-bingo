@@ -1,0 +1,68 @@
+@import "tailwindcss";
+@import "@fontsource/sofia-sans-extra-condensed/latin-900.css";
+@import "@fontsource-variable/sofia-sans/wght.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* A printed card and a street poster: flat ink, hard rules, no depth. */
+@theme {
+  --font-poster: "Sofia Sans Extra Condensed", Impact, sans-serif;
+  --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
+
+  --color-ink: #1b1614;
+  --color-paper: #ffffff;
+  --color-faint: #857d77;
+
+  /* One colour per column. The colour of a call says where to look. */
+  --color-b: #ff6b4f;
+  --color-i: #ffcf33;
+  --color-n: #ff9ccf;
+  --color-g: #4ecf8a;
+  --color-o: #74b8ff;
+
+  --animate-stamp: stamp 0.16s ease-out;
+  --animate-nope: nope 0.3s;
+  --animate-late: late 0.2s 0.5s backwards; /* once the cage has moved out of the way */
+
+  @keyframes stamp {
+    from { transform: scale(1.18); }
+  }
+  --animate-land: land 0.16s ease-in backwards;
+  --animate-leave: leave 1ms 0.1s forwards;
+
+  @keyframes land {
+    from { opacity: 0; transform: scale(2.2); }
+  }
+  @keyframes leave {
+    to { opacity: 0; }
+  }
+  @keyframes late {
+    from { opacity: 0; transform: translateY(12px); }
+  }
+  @keyframes nope {
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-paper text-ink font-sans font-medium;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { @apply cursor-pointer touch-manipulation select-none disabled:cursor-default; }
+  :focus-visible { outline: 4px solid var(--color-ink); outline-offset: -8px; }
+  .bg-ink:focus-visible { outline-color: var(--color-paper); }
+}
+
+@utility poster {
+  font-family: var(--font-poster);
+  font-weight: 900;
+  line-height: 0.8;
+  font-variant-numeric: lining-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

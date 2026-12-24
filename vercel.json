@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "cleanUrls": true,
+  "regions": ["gru1"],
+  "functions": {
+    "api/index.js": { "maxDuration": 300, "supportsCancellation": true }
+  },
+  "rewrites": [
+    { "source": "/events", "destination": "/api?route=/events" },
+    { "source": "/qr.svg", "destination": "/api?route=/qr.svg" },
+    { "source": "/api/:action", "destination": "/api?route=/api/:action" }
+  ]
+}
