@@ -64,6 +64,17 @@ test('line, tie, then full card, then a new round', () => {
   assert.equal(g.winners.length, 2)
   assert.equal(b.draw(g, g.called.length), null, 'no draws while a win is on screen')
   b.playOn(g)
+  assert.equal(g.pattern, 'line', 'a tie has to be broken first')
+  b.untie(g)
+  for (const i of [0, 1]) {
+    assert.equal(b.pull(g, i, 1), true)
+    b.settle(g, 2)
+  }
+  const { best } = b.duel(g)
+  ps[0].wins = 1 // whoever won, the rest of this test follows the first player
+  assert.ok(best >= 0)
+  b.playOn(g)
+  assert.equal(g.duel, null)
   assert.equal(b.claim(g, ids[0]).ok, false)
   assert.ok(b.draw(g, g.called.length))
   b.setAuto(g, ps[0], true)
@@ -116,4 +127,36 @@ test('streaks count the latest numbers in a row that are on the card', () => {
   assert.equal(b.streak(g, p), 0)
   g.called.push(p.card[1], p.card[2], p.card[3])
   assert.equal(b.streak(g, p), 3)
+})
+
+test('a tie: each draws one ball in turn, the highest wins and keeps the star', () => {
+  for (let k = 0; k < 200; k++) {
+    const { g, ids, ps } = setup(4)
+    ps.forEach((p) => callCells(g, p, [0, 1, 2, 3, 4]))
+    b.claim(g, ids[0])
+    b.untie(g)
+    assert.equal(g.duel, null, 'one winner is no tie')
+    b.claim(g, ids[1])
+    b.untie(g)
+    assert.equal(b.pull(g, 1, 1), false, 'not out of turn')
+    assert.equal(b.pull(g, 0, 1), true)
+    assert.equal(b.pull(g, 0, 1), false, 'one pull at a time')
+    assert.equal(b.claim(g, ids[2]).ok, true, 'late, but in time to join')
+    assert.equal(g.rollAt, 1, 'and the cage keeps turning')
+    b.settle(g, 2)
+    for (const i of [1, 2]) {
+      b.pull(g, i, 1)
+      b.settle(g, 2)
+    }
+    const { entrants, turn, best } = b.duel(g)
+    const balls = entrants.map((e) => e.n)
+    assert.equal(new Set(balls).size, 3)
+    assert.equal(balls[best], Math.max(...balls))
+    assert.equal(turn, -1)
+    assert.deepEqual(ids.map((id) => g.players[id].wins), ids.map((_, i) => Number(i === best)))
+    assert.equal(b.pull(g, 3, 1), false)
+    assert.equal(b.claim(g, ids[3]).ok, false, 'too late')
+    b.newRound(g)
+    assert.equal(g.duel, null)
+  }
 })

@@ -1,8 +1,10 @@
 import NoSleep from 'nosleep.js'
-import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, setHTML, store, t, winnersText, withReveal } from './shared.js'
+import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, VERDICT_MS, balls, leader, setHTML, store, t, winnersText, withReveal } from './shared.js'
 
 const app = $('app')
-let id = store.get('player')
+const borrowed = new URLSearchParams(location.search).get('as') // dev mode shows several players in one browser
+let id = borrowed ?? store.get('player')
+const remember = (value) => borrowed ?? store.set('player', value)
 let state = null
 let stop = null
 
@@ -31,7 +33,7 @@ function showJoin() {
       const res = await post('join', { name })
       if (res.error) return ($('error').textContent = { taken: t.taken, full: t.tooMany }[res.error] ?? t.noName)
       id = res.id
-      store.set('player', id)
+      remember(id)
       start()
     } catch {
       $('error').textContent = t.failed
@@ -56,6 +58,7 @@ function showGame() {
         </label>
         ${langButton}
       </div>
+      <section id="duel" class="absolute inset-x-0 top-32 bottom-11 z-20 flex flex-col border-t-2 border-ink bg-paper" hidden></section>
     </main>
     <p id="note" role="status" class="sr-only"></p>`
 
@@ -64,14 +67,39 @@ function showGame() {
     if (cell) tap(cell, Number(cell.dataset.cell))
   }
   $('auto').onchange = (e) => post('auto', { id, on: e.target.checked }).catch(() => note(t.failed))
+  $('duel').onclick = (e) => {
+    if (e.target.closest('#mine')) post('pull', { id }).catch(() => note(t.failed))
+    if (e.target.closest('#metoo')) $('bingo').click()
+  }
   $('bingo').onclick = async () => {
     try {
       const res = await post('claim', { id })
-      if (!res.ok) note(t.toGo(res.left))
+      if (!res.ok) note(res.left ? t.toGo(res.left) : t.tooLate)
     } catch {
       note(t.failed)
     }
   }
+}
+
+// A tie-break covers the card. Whoever is in it pulls the lever from here.
+let verdict = false // the last ball is out, the winner is about to be named
+function renderDuel() {
+  const { me, duel, rolling } = state
+  $('duel').hidden = !duel
+  if (!duel) return setHTML($('duel'), '')
+  const over = duel.turn < 0 && !verdict
+  const ahead = leader(duel)
+  const next = duel.entrants[duel.turn]
+  const mine = me.myTurn && !rolling
+  setHTML($('duel'), `
+    <p class="border-b-2 border-ink bg-ink px-4 py-2 text-xl font-bold text-paper">${t.highest}</p>
+    <ul class="min-h-0 flex-1 overflow-y-auto">${duel.entrants.map((e, i) => `
+      <li class="poster flex items-center justify-between gap-3 border-b-2 border-ink px-4 pt-4 pb-3 text-5xl ${e === ahead ? 'bg-i' : ''} ${!e.n && i !== duel.turn ? 'text-faint' : ''}">
+        <span class="min-w-0 truncate pt-1">${esc(e.name)}</span><span class="shrink-0 ${i === duel.turn && !rolling ? 'animate-pulse' : ''}">${e.n ? `${LETTERS[column(e.n)]} ${e.n}` : i === duel.turn ? '?' : '–'}</span>
+      </li>`).join('')}</ul>
+    ${mine ? `<button id="mine" class="poster min-h-[38%] border-t-2 border-ink bg-b px-4 text-7xl leading-[0.86] text-balance">${t.pullMine}</button>`
+      : me.left === 0 && !me.claimed && !over && next ? `<button id="metoo" class="poster border-t-2 border-ink bg-b py-6 text-5xl">${t.meToo}</button>`
+      : next && !rolling ? `<p class="poster truncate border-t-2 border-ink px-4 pt-7 pb-6 text-center text-5xl">${esc(t.turnOf(next.name))}</p>` : ''}`)
 }
 
 let noteTimer
@@ -86,8 +114,8 @@ function note(message) {
 let online = true
 function renderNote() {
   if (!state || !$('calls')) return
-  const { me, called, paused } = state
-  const last = called.at(-1)
+  const { me, called, paused, duel } = state
+  const last = balls(state).at(-1) ?? called.at(-1)
   const goal = `<p class="flex justify-between gap-3 px-4 pt-2 text-base font-bold"><span class="truncate">${esc(me.name)}</span><span class="shrink-0">${t.aim[state.pattern]}</span></p>`
   const say = (big, small = '', size = 'text-[2.6rem] leading-[0.9]') => `${goal}<div class="px-4 pt-3"><p class="poster ${size} text-balance">${esc(big)}</p><p class="pt-1 text-base leading-tight font-bold">${small}</p></div>`
 
@@ -96,7 +124,11 @@ function renderNote() {
   $('note').textContent = message
   let html
   if (message) html = say(message)
-  else if (paused) html = me.won ? say(t.youWon, '', 'text-[min(5.4rem,18.5vw)] whitespace-nowrap') : say(winnersText(state), me.left === 0 ? t.tie : '')
+  else if (duel && (duel.turn >= 0 || verdict)) {
+    const big = state.rolling ? t.rolling : verdict ? `${LETTERS[column(last)]} ${last}` : me.myTurn ? t.myTurn : t.duel
+    html = say(big, '', 'text-[5.4rem] whitespace-nowrap')
+  } else if (duel && !me.won) html = say(t.untied(duel.entrants[duel.best].name))
+  else if (paused) html = me.won ? say(t.youWon, '', 'text-[min(5.4rem,18.5vw)] whitespace-nowrap') : say(me.left === 0 ? t.tie : winnersText(state))
   else if (state.rolling) html = say(t.rolling, '', 'text-[5.4rem]')
   else if (!last) html = say(t.wait)
   else html = `${goal}
@@ -139,6 +171,7 @@ function lightUp(cells) {
 // What changed for this card since the last update.
 function react(before) {
   const { me, called, paused, pattern, round } = state
+  if (me.myTurn && !state.rolling && !before?.me.myTurn) navigator.vibrate?.([80, 60, 80])
   if (!before || paused || before.round !== round || before.pattern !== pattern) return
   if (me.left === 0 && before.me.left > 0) {
     document.querySelector('.cheer')?.remove() // the BINGO button is what matters now
@@ -193,6 +226,7 @@ function render() {
 
   const ready = me.left === 0 && !me.won
   $('game').dataset.won = me.won && state.paused
+  renderDuel()
   $('bingo').dataset.ready = ready
   $('bingo').className = `poster shrink-0 border-t-2 border-ink py-4 text-6xl ${ready ? 'bg-b' : 'bg-paper'}`
   renderNote()
@@ -205,12 +239,21 @@ function start() {
   stop = listen(`id=${encodeURIComponent(id)}`, withReveal(untilTheBallIsOut, (next) => {
     if (next.gone) {
       stop()
-      store.set('player', null)
+      remember(null)
       return showJoin()
     }
     if (!state) showGame()
     if (state && next.round !== state.round) flash = ''
     const before = state
+    if (!next.duel) verdict = false
+    else if (before?.duel?.turn >= 0 && next.duel.turn < 0) {
+      verdict = true
+      setTimeout(() => {
+        verdict = false
+        render()
+        if (state.duel && state.me.won) navigator.vibrate?.([80, 50, 160])
+      }, VERDICT_MS)
+    }
     state = next
     render()
     react(before)

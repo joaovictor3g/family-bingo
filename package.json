@@ -1,6 +1,6 @@
 {
   "name": "family-bingo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Family bingo for one TV and everyone's phones, on your own Wi-Fi",
   "license": "MIT",
   "private": true,
@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "vite build",
+    "dev": "vite build --mode dev --logLevel error && node server.js --dev",
     "start": "vite build --logLevel error && node server.js",
     "test": "node --test",
     "setup-db": "node --env-file=.env.local scripts/setup-db.js"
@@ -26,5 +27,9 @@
     "tailwindcss": "^4.3.5",
     "three": "^0.188.0",
     "vite": "^8.4.6"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joaovictor3g/family-bingo.git"
   }
 }

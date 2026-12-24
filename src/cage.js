@@ -342,6 +342,7 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
     row.forEach((b, i) => upright(b, seat(i)))
   }
 
+  let stay = false // the machine keeps to its side even while it turns
   let drawn = []
   function fill(called, pour) {
     drawn = called
@@ -503,7 +504,7 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
     const drive = rolling && !slam ? 5.2 : 0
     spin += (drive - spin) * Math.min(1, dt * (drive ? 5 : held !== null ? 8 : 2.6))
     globe.rotation.x += spin * dt
-    const goal = rolling || out ? 0 : 1
+    const goal = (rolling || out) && !stay ? 0 : 1
     if (aside !== goal) {
       aside = clamp(aside + Math.sign(goal - aside) * (dt / 0.65), 0, 1)
       if (views) look(ease(aside))
@@ -529,11 +530,14 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
   const api = {
     lever: null,
     spot: null, // where the called ball was on screen when its number came up
-    set({ called, rolling: on }) {
+    // `pour`: let the balls tumble in, if they have to be put back. `beside`: leave room for something next to the cage.
+    set({ called, rolling: on, pour = false, beside = false }) {
+      stay = beside
       const starting = on && !rolling && !calm.matches
-      if (inside.length !== 75 - called.length) {
-        fill(called, starting && !called.length)
-        if (starting && !called.length) aside = 0
+      if (inside.length !== 75 - called.length || inside.some((b) => called.includes(b.n))) {
+        const fresh = !called.length && (starting || pour)
+        fill(called, fresh && !calm.matches)
+        if (fresh && !stay) aside = 0
       }
       drawn = called
       rolling = on && !calm.matches

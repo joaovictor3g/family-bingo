@@ -8,10 +8,16 @@ const playerActions = {
   mark: (game, b, p) => ({ ok: bingo.mark(game, p, b.cell) }),
   auto: (game, b, p) => (bingo.setAuto(game, p, b.on), { ok: true }),
   claim: (game, b) => bingo.claim(game, b.id),
+  // In a tie-break the players pull the lever themselves, each in turn.
+  pull: (game, b) => {
+    const duel = bingo.duel(game)
+    return { ok: duel?.entrants[duel.turn]?.id === b.id && bingo.pull(game, duel.turn, Date.now() + ROLL_MS) }
+  },
 }
 const hostActions = {
   draw: (game, b) => ({ ok: bingo.pull(game, b.count, Date.now() + ROLL_MS) }),
   pattern: (game, b) => (bingo.setPattern(game, b.pattern), {}),
+  untie: (game) => (bingo.untie(game), {}),
   playOn: (game) => (bingo.playOn(game), {}),
   newRound: (game) => (bingo.newRound(game), {}),
   kick: (game, b) => (delete game.players[b.player], {}),
@@ -32,7 +38,8 @@ const near = (game, p) => (game.pattern === 'line' ? bingo.nearest(game, p).cell
 
 function viewFor(game, { id, host }, online, joinUrl, screens) {
   const { round, pattern, called, winners } = game
-  const base = { round, pattern, called, paused: bingo.paused(game), rolling: Boolean(game.rollAt), winners: winners.map(({ id: _, ...w }) => w) }
+  const duel = bingo.duel(game)
+  const base = { round, pattern, called, paused: bingo.paused(game), rolling: Boolean(game.rollAt), winners: winners.map(({ id: _, ...w }) => w), duel: duel && { ...duel, entrants: duel.entrants.map(({ id: _, ...e }) => e) } }
   if (host) {
     const players = Object.entries(game.players).map(([pid, p]) => ({
       id: pid, name: p.name, wins: p.wins, left: bingo.missing(game, p), online: online.has(pid),
@@ -42,8 +49,10 @@ function viewFor(game, { id, host }, online, joinUrl, screens) {
   }
   const p = Object.hasOwn(game.players, id) ? game.players[id] : null
   if (!p) return { gone: true }
-  const won = winners.some((w) => w.id === id && w.pattern === pattern)
-  return { ...base, me: { name: p.name, card: p.card, marks: p.marks, auto: p.auto, left: bingo.missing(game, p), near: near(game, p), streak: bingo.streak(game, p), won } }
+  const claimed = winners.some((w) => w.id === id && w.pattern === pattern)
+  const seat = duel ? duel.entrants.findIndex((e) => e.id === id) : -1
+  const won = claimed && (duel?.turn !== -1 || duel.best === seat)
+  return { ...base, me: { name: p.name, card: p.card, marks: p.marks, auto: p.auto, left: bingo.missing(game, p), near: near(game, p), streak: bingo.streak(game, p), won, claimed, myTurn: seat >= 0 && duel.turn === seat } }
 }
 
 async function readBody(req) {
@@ -59,14 +68,18 @@ async function readBody(req) {
 // store: { read(), update(change), poll?(playerIds) -> { game, online } }
 //   `poll` is for stores that other servers write to as well.
 // streamMs: end each live connection after this long, for hosts with a time limit.
-export function createApp({ store, joinUrl, pollMs = 0, streamMs = 0 }) {
+// dev: from dev.js, to stage situations; left out in a real game.
+export function createApp({ store, joinUrl, pollMs = 0, streamMs = 0, dev = null }) {
   const streams = new Set() // { res, id } for a player, { res, host: true } for the caller
   let elsewhere = new Set() // players connected through other servers
   let dropTimer = null
   let polling = false
 
+  const connected = () => new Set([...elsewhere, ...[...streams].map((s) => s.id)])
+
   function send(stream, game) {
-    const online = new Set([...elsewhere, ...[...streams].map((s) => s.id)])
+    const online = connected()
+    dev?.online(game).forEach((id) => online.add(id))
     const message = JSON.stringify(viewFor(game, stream, online, joinUrl(), [...streams].filter((s) => s.host).length))
     if (message === stream.last) return
     stream.last = message
@@ -76,7 +89,7 @@ export function createApp({ store, joinUrl, pollMs = 0, streamMs = 0 }) {
   function show(game) {
     streams.forEach((s) => send(s, game))
     clearTimeout(dropTimer)
-    if (game.rollAt) dropTimer = setTimeout(() => change((g) => bingo.settle(g, Date.now())).catch(report), Math.max(0, game.rollAt - Date.now()) + 1)
+    if (game.rollAt) dropTimer = setTimeout(() => change((g) => bingo.settle(g, Date.now(), dev?.pick(g))).catch(report), Math.max(0, game.rollAt - Date.now()) + 1)
   }
 
   async function change(edit) {
@@ -109,6 +122,13 @@ export function createApp({ store, joinUrl, pollMs = 0, streamMs = 0 }) {
   return async function handle(req, res, route, query) {
     const json = (code, data) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(data))
     try {
+      if (dev && route === '/api/dev') {
+        const body = await readBody(req)
+        const result = await change((game) => (body.key === game.hostKey ? dev.run(game, body, connected()) : null))
+        if (dev.down()) streams.forEach((s) => s.res.end())
+        return result ? json(200, { ...result, rollMs: ROLL_MS }) : json(403, { error: 'not allowed' })
+      }
+      if (dev?.down() && (route === '/events' || route.startsWith('/api/'))) return json(503, { error: 'down' })
       if (route === '/events') {
         const game = await store.read()
         const key = query.get('key')

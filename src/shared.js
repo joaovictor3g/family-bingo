@@ -2,6 +2,8 @@ import './style.css'
 
 // From the ball leaving the cage to its number filling the screen. Phones wait it out too.
 export const REVEAL_MS = 1600
+// How long the last ball of a tie-break is on show before the winner is named.
+export const VERDICT_MS = 1900
 
 export const LETTERS = ['B', 'I', 'N', 'G', 'O']
 export const COLORS = ['bg-b', 'bg-i', 'bg-n', 'bg-g', 'bg-o']
@@ -16,14 +18,15 @@ const text = {
     wait: 'Waiting for the first number', aim: { line: 'Goal: one line', full: 'Goal: full card' },
     goal: { line: 'Any line!', full: 'Now, the full card!' }, inARow: (n) => `${n} in a row!`, oneToGo: '1 to go!',
     auto: 'Mark numbers for me', notCalled: 'has not been called', toGo: (n) => `Not yet: ${n} to go`,
-    youWon: 'You won!', won: (names, how) => `${names} got ${{ row: 'a line across', column: 'a line down', diagonal: 'a diagonal', full: 'the full card' }[how]}`, tie: 'If you have it too, tap BINGO now.',
+    youWon: 'You won!', won: (names, how) => `${names} got ${{ row: 'a line across', column: 'a line down', diagonal: 'a diagonal', mixed: 'a line', full: 'the full card' }[how]}`, tie: 'You have it too! Tap BINGO.',
+    tied: 'It’s a tie! The highest ball decides.', duel: 'Tie-break!', highest: 'Highest ball wins', untie: 'Break the tie', drawFor: (n) => `Draw ${n}’s ball`, turnOf: (n) => `${n}’s turn`, myTurn: 'Your turn!', pullMine: 'Draw my ball', meToo: 'I have it too!', tooLate: 'The tie has already been broken.', untied: (n) => `${n} won the tie-break`,
     and: ' and ', scan: 'Scan it to get your card', sameWifi: online ? 'Wi-Fi or mobile data, both work. No camera? Type' : 'Phones must be on this Wi-Fi. No camera? Type',
     players: 'Players', nobody: 'Nobody yet', start: 'Call the first number', draw: 'Next number',
     firstTo: 'Win with', startWith: { line: 'A line any way, then full card', full: 'Full card only' }, called: (n) => `${n} of 75`,
     toGoShort: (n) => `${n} to go`, ready: 'bingo!', playOn: { line: 'Keep going for full card' }, newRound: 'New round',
     sureNew: 'Start over with new cards for everyone?', sureKick: (n) => `Remove ${n} from the game?`, remove: 'Remove', allOut: 'All 75 numbers are out.',
     sound: 'Sound', music: 'Music', wakeSound: 'Click anywhere to turn the music on.', rolling: 'Rolling…', lever: 'Pull the lever', keys: 'Shortcuts', close: 'Close',
-    keyDraw: 'Pull the lever', keyRepeat: 'Say the number again', keyPlayOn: 'Keep going after a win', keyNew: 'New round', keyPattern: 'Before starting: line first, or full card only', keySound: 'Sound on or off', keyMusic: 'Music on or off', keyFull: 'Full screen', keyHelp: 'This list', keySpace: 'Space', badKey: 'This link is not the caller’s link. Ask whoever set up the game for it.', round: 'Round', wins: 'wins', asleep: 'phone asleep',
+    keyDraw: 'Pull the lever, or break a tie', keyRepeat: 'Say the number again', keyPlayOn: 'Keep going after a win', keyNew: 'New round', keyPattern: 'Before starting: line first, or full card only', keySound: 'Sound on or off', keyMusic: 'Music on or off', keyFull: 'Full screen', keyHelp: 'This list', keySpace: 'Space', badKey: 'This link is not the caller’s link. Ask whoever set up the game for it.', round: 'Round', wins: 'wins', asleep: 'phone asleep',
   },
   pt: {
     yourName: 'Seu nome', join: 'Pegar minha cartela', taken: 'Esse nome já está em uso. Coloque uma inicial.', noName: 'Digite seu nome primeiro.',
@@ -31,14 +34,15 @@ const text = {
     wait: 'Esperando o primeiro número', aim: { line: 'Vale: uma linha', full: 'Vale: cartela cheia' },
     goal: { line: 'Vale uma linha!', full: 'Agora, cartela cheia!' }, inARow: (n) => `${n} seguidos!`, oneToGo: 'Falta 1!',
     auto: 'Marcar os números para mim', notCalled: 'ainda não saiu', toGo: (n) => (n === 1 ? 'Ainda não: falta 1' : `Ainda não: faltam ${n}`),
-    youWon: 'Você ganhou!', won: (names, how, many) => `${names} ${many ? 'fecharam' : 'fechou'} ${{ row: 'na horizontal', column: 'na vertical', diagonal: 'na diagonal', full: 'a cartela' }[how]}`, tie: 'Se você também fez, toque em BINGO agora.',
+    youWon: 'Você ganhou!', won: (names, how, many) => `${names} ${many ? 'fecharam' : 'fechou'} ${{ row: 'na horizontal', column: 'na vertical', diagonal: 'na diagonal', mixed: 'uma linha', full: 'a cartela' }[how]}`, tie: 'Você também fez! Toque em BINGO.',
+    tied: 'Empate! A maior bola decide.', duel: 'Desempate!', highest: 'A maior bola ganha', untie: 'Desempatar', drawFor: (n) => `Tirar a bola de ${n}`, turnOf: (n) => `Vez de ${n}`, myTurn: 'Sua vez!', pullMine: 'Tirar minha bola', meToo: 'Eu também fiz!', tooLate: 'O desempate já acabou.', untied: (n) => `${n} venceu o desempate`,
     and: ' e ', scan: 'Leia o código e pegue sua cartela', sameWifi: online ? 'Funciona no Wi-Fi ou nos dados móveis. Sem câmera? Digite' : 'O celular precisa estar neste Wi-Fi. Sem câmera? Digite',
     players: 'Jogadores', nobody: 'Ninguém ainda', start: 'Sortear o primeiro número', draw: 'Próximo número',
     firstTo: 'Ganha com', startWith: { line: 'Linha em qualquer direção, depois cartela cheia', full: 'Só cartela cheia' }, called: (n) => `${n} de 75`,
     toGoShort: (n) => (n === 1 ? 'falta 1' : `faltam ${n}`), ready: 'bingo!', playOn: { line: 'Continuar até a cartela cheia' }, newRound: 'Nova rodada',
     sureNew: 'Começar de novo com cartelas novas para todos?', sureKick: (n) => `Tirar ${n} do jogo?`, remove: 'Tirar', allOut: 'Todos os 75 números já saíram.',
     sound: 'Som', music: 'Música', wakeSound: 'Clique na tela para ligar a música.', rolling: 'Girando…', lever: 'Puxar a alavanca', keys: 'Atalhos', close: 'Fechar',
-    keyDraw: 'Puxar a alavanca', keyRepeat: 'Repetir o número', keyPlayOn: 'Continuar depois de uma vitória', keyNew: 'Nova rodada', keyPattern: 'Antes de começar: linha primeiro, ou só cartela cheia', keySound: 'Ligar ou desligar o som', keyMusic: 'Ligar ou desligar a música', keyFull: 'Tela cheia', keyHelp: 'Esta lista', keySpace: 'Espaço', badKey: 'Este não é o link de quem sorteia. Peça o link certo a quem preparou o jogo.', round: 'Rodada', wins: 'vitórias', asleep: 'celular bloqueado',
+    keyDraw: 'Puxar a alavanca, ou desempatar', keyRepeat: 'Repetir o número', keyPlayOn: 'Continuar depois de uma vitória', keyNew: 'Nova rodada', keyPattern: 'Antes de começar: linha primeiro, ou só cartela cheia', keySound: 'Ligar ou desligar o som', keyMusic: 'Ligar ou desligar a música', keyFull: 'Tela cheia', keyHelp: 'Esta lista', keySpace: 'Espaço', badKey: 'Este não é o link de quem sorteia. Peça o link certo a quem preparou o jogo.', round: 'Rodada', wins: 'vitórias', asleep: 'celular bloqueado',
   },
 }
 
@@ -109,13 +113,21 @@ export function listen(query, onState, onStatus) {
 
 export const currentWinners = (state) => state.winners.filter((w) => w.pattern === state.pattern)
 
+// The balls that are out of the cage: a tie-break has a cage of its own.
+export const balls = (state) => (state.duel ? state.duel.entrants.flatMap((e) => e.n ?? []) : state.called)
+// The highest ball so far, and whose it is.
+export const leader = ({ entrants }) => entrants.reduce((best, e) => (e.n && e.n > (best?.n ?? 0) ? e : best), null)
+// Did one more ball come out between these two moments?
+export const oneMore = (before, now) => Boolean(before) && !now.gone && now.round === before.round && !now.duel === !before.duel && balls(now).length === balls(before).length + 1
+
 // Which way a line runs: across, down or diagonally.
 export const direction = (cells) => ({ 1: 'row', 5: 'column' })[cells[1] - cells[0]] ?? 'diagonal'
 
 export function winnersText(state) {
   const winners = currentWinners(state)
   const names = winners.map((w) => w.name)
-  const how = state.pattern === 'full' ? 'full' : direction(winners[0].cells)
+  const ways = new Set(winners.map((w) => direction(w.cells)))
+  const how = state.pattern === 'full' ? 'full' : ways.size > 1 ? 'mixed' : [...ways][0]
   const list = names.length > 1 ? names.slice(0, -1).join(', ') + t.and + names.at(-1) : names[0]
   return t.won(list, how, names.length > 1)
 }
@@ -132,10 +144,9 @@ export function withReveal(reveal, apply) {
   let waiting = null
   return async (next) => {
     if (waiting) return void (waiting = next)
-    const fresh = shown && !next.gone && next.round === shown.round && next.called.length === shown.called.length + 1
-    if (fresh) {
+    if (oneMore(shown, next)) {
       waiting = next
-      await reveal(next.called.at(-1))
+      await reveal(balls(next).at(-1))
       next = waiting
       waiting = null
     }

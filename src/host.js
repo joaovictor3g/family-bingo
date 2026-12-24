@@ -1,4 +1,4 @@
-import { $, COLORS, LETTERS, bean, bigLetters, column, currentWinners, direction, esc, langButton, listen, post, setHTML, store, t, version, winnersText, withReveal } from './shared.js'
+import { $, COLORS, LETTERS, VERDICT_MS, balls, bean, bigLetters, column, currentWinners, direction, esc, langButton, leader, listen, oneMore, post, setHTML, store, t, version, winnersText, withReveal } from './shared.js'
 import { createCage } from './cage.js'
 import { goalIcon, lineIcon, list, quiet, setTension, shout, stageLayers } from './moments.js'
 import * as track from './soundtrack.js'
@@ -17,7 +17,7 @@ const primary = 'bg-ink px-8 py-5 text-3xl font-bold text-paper disabled:opacity
 const secondary = 'border-2 border-ink px-6 py-4 text-xl font-bold'
 
 $('app').innerHTML = `
-  <p id="status" role="status" class="bg-ink px-6 py-3 text-xl font-bold text-paper empty:hidden"></p>
+  <p id="status" role="status" class="inset-x-0 top-0 z-20 lg:absolute bg-ink px-6 py-3 text-xl font-bold text-paper empty:hidden"></p>
   <main id="main" class="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_19rem]" hidden>
     <div id="stage" class="flex min-w-0 flex-col lg:h-dvh">
       <section id="cageview" class="relative h-[80dvh] min-h-0 overflow-hidden lg:h-auto lg:flex-1" hidden>
@@ -69,15 +69,22 @@ for (const event of ['pointerdown', 'keydown']) document.addEventListener(event,
 const host = (action, body = {}) => post(action, { key, ...body }).catch(() => status(t.failed))
 const status = (msg) => ($('status').textContent = msg)
 
-const canPull = () => state && !state.rolling && !state.paused && state.called.length < 75 && state.players.length > 0
+const canPull = () => state && !state.rolling && (state.duel ? state.duel.turn >= 0 : !state.paused && state.called.length < 75 && state.players.length > 0)
+
+// A tie-break stays on stage until its last ball has been seen.
+let verdict = false // that ball is out, the winner is about to be named
+const dueling = () => Boolean(state.duel) && (state.duel.turn >= 0 || verdict)
+const tied = () => state?.paused && !state.duel && currentWinners(state).length > 1
+const untie = () => tied() && host('untie')
 
 async function pullLever() {
+  if (tied()) return untie()
   if (!canPull()) return
   mine = true
   quiet()
   state.rolling = true // move at once, the server confirms
   render()
-  const res = await host('draw', { count: state.called.length })
+  const res = await host('draw', { count: balls(state).length })
   if (res?.ok) return
   mine = false
   state.rolling = false
@@ -176,6 +183,43 @@ const winnerCard = (w, _, all) => `
     </div>
   </div>`
 
+// Everybody who takes part, their ball, and who is ahead.
+function standings({ entrants, turn }) {
+  const ahead = leader({ entrants })
+  const last = balls(state).length - 1
+  return `<ul class="grid gap-2 lg:gap-[1vh]" style="--n:${Math.max(3, entrants.length)}">${entrants.map((e, i) => `
+    <li class="poster flex items-center justify-between gap-4 border-2 border-ink px-4 pt-[0.18em] pb-[0.1em] text-[min(2.6rem,calc(14dvh/var(--n)))] lg:px-6 lg:text-[min(13vh,calc(46vh/var(--n)))] ${i === turn ? 'bg-ink text-paper' : e === ahead ? 'bg-i' : 'bg-paper'}">
+      <span class="min-w-0 truncate pt-[0.06em]">${esc(e.name)}</span>
+      <span ${e.n && i === last ? 'id="number"' : ''} class="shrink-0">${e.n ? `${LETTERS[column(e.n)]} ${e.n}` : i === turn ? '?' : '–'}</span>
+    </li>`).join('')}</ul>`
+}
+
+function duel() {
+  const { entrants, turn } = state.duel
+  const next = entrants[turn]
+  return `
+    <p class="text-lg font-bold max-lg:hidden lg:text-[min(3.4vh,2vw)]">${t.highest}</p>
+    <div class="text-left lg:ml-[14%]">${standings(state.duel)}</div>
+    <div class="flex min-h-[4.5rem] lg:justify-end">${next ? `<button id="draw" data-do="draw" class="${primary} pointer-events-auto flex min-w-0 items-center justify-center gap-4 max-lg:w-full max-lg:text-2xl lg:max-2xl:px-5 lg:max-2xl:py-4 lg:max-2xl:text-xl" ${state.rolling ? 'disabled' : ''}><span class="truncate">${state.rolling ? t.rolling : esc(t.drawFor(next.name))}</span> ${state.rolling ? '' : kbd(t.keySpace)}</button>` : ''}</div>`
+}
+
+// The end of a tie-break: the highest ball on top.
+function duelWin() {
+  const { entrants, best } = state.duel
+  const more = t.playOn[state.pattern]
+  return `
+    <div id="won" class="relative isolate flex min-h-0 flex-1 flex-wrap items-center justify-between gap-6 overflow-hidden p-5 lg:flex-nowrap lg:px-8 ${COLORS[column(entrants[best].n)]}">
+      <div class="min-w-0 flex-1">
+        <p id="winner" class="poster origin-left text-[15vw] leading-[0.86] text-balance break-words lg:text-[min(13vh,6.4vw)]">${esc(t.untied(entrants[best].name))}</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          ${more ? `<button data-do="playOn" class="${primary} flex items-center gap-4">${more} ${kbd('C')}</button>` : ''}
+          <button data-do="newRound" class="${more ? secondary : primary} flex items-center gap-4">${t.newRound} ${kbd('N')}</button>
+        </div>
+      </div>
+      <div class="w-full shrink-0 lg:w-[40%]">${standings({ entrants: [...entrants].sort((a, b) => b.n - a.n), turn: -1 })}</div>
+    </div>`
+}
+
 function win() {
   const winners = currentWinners(state)
   const size = ['', 'text-[15vw] lg:text-[min(13vh,6.4vw)]', 'text-[12vw] lg:text-[min(9vh,4.4vw)]'][winners.length] ?? 'text-[11vw] lg:text-[min(8vh,5vw)]'
@@ -183,9 +227,11 @@ function win() {
     <div id="won" class="relative isolate flex min-h-0 flex-1 flex-wrap items-center justify-between gap-6 overflow-hidden p-5 lg:flex-nowrap lg:px-8 ${COLORS[column(state.called.at(-1))]}">
       <div class="min-w-0 flex-1">
         <p id="winner" class="poster origin-left ${size} leading-[0.86] text-balance break-words">${esc(winnersText(state))}</p>
+        ${tied() ? `<p class="mt-5 text-2xl font-bold lg:text-[min(4vh,2.2vw)]">${t.tied}</p>` : ''}
         <div class="mt-7 flex flex-wrap gap-3">
-          ${t.playOn[state.pattern] ? `<button data-do="playOn" class="${primary} flex items-center gap-4">${t.playOn[state.pattern]} ${kbd('C')}</button>` : ''}
-          <button data-do="newRound" class="${t.playOn[state.pattern] ? secondary : primary} flex items-center gap-4">${t.newRound} ${kbd('N')}</button>
+          ${tied() ? `<button data-do="untie" class="${primary} flex items-center gap-4">${t.untie} ${kbd(t.keySpace)}</button>`
+            : t.playOn[state.pattern] ? `<button data-do="playOn" class="${primary} flex items-center gap-4">${t.playOn[state.pattern]} ${kbd('C')}</button>` : ''}
+          <button data-do="newRound" class="${tied() || t.playOn[state.pattern] ? secondary : primary} flex items-center gap-4">${t.newRound} ${kbd('N')}</button>
         </div>
       </div>
       ${winners.length < 3 ? `<div class="flex shrink-0 gap-3 max-lg:flex-wrap">${winners.map(winnerCard).join('')}</div>` : ''}
@@ -227,15 +273,21 @@ function render() {
   if (!state) return
   const { called, players, paused } = state
   const playing = called.length > 0 || state.rolling
+  const versus = dueling()
   $('main').hidden = false
   setHTML($('round'), playing && !paused ? `<button data-do="newRound" class="underline underline-offset-4">${t.newRound}</button>` : `${t.round} ${state.round}`)
   $('voice').ariaPressed = voice
   $('music').ariaPressed = music && voice
-  $('cageview').hidden = !playing || paused
-  $('board').hidden = !playing
-  setHTML($('scene'), !playing ? lobby() : paused ? win() : '')
+  $('cageview').hidden = !playing || (paused && !versus)
+  $('board').hidden = !playing || versus
+  setHTML($('scene'), !playing ? lobby() : versus ? '' : state.duel ? duelWin() : paused ? win() : '')
   setHTML($('board'), playing ? board() : '')
-  if (playing && !paused) {
+  if (versus) {
+    const out = balls(state)
+    setHTML($('call'), duel())
+    cage.set({ called: out, rolling: state.rolling, pour: true, beside: true })
+    $('lever').disabled = !canPull()
+  } else if (playing && !paused) {
     if (state.rolling) sendOff()
     setHTML($('call'), call())
     cage.set(state)
@@ -248,7 +300,7 @@ function render() {
   setHTML($('players'), list.map((p) => `
     <li class="flex items-center gap-2 border-b-2 border-ink pl-5 text-xl ${playing && p.left <= 1 ? 'bg-i' : ''}">
       <span class="min-w-0 truncate py-2.5 font-bold ${p.online ? '' : 'text-faint'}">${esc(p.name)}</span>
-      ${p.wins ? `<span class="shrink-0 text-base" aria-label="${p.wins} ${t.wins}">★${p.wins}</span>` : ''}
+      ${p.wins && !dueling() ? `<span class="shrink-0 text-base" aria-label="${p.wins} ${t.wins}">★${p.wins}</span>` : ''}
       <span class="ml-auto flex shrink-0 items-center gap-2 text-base">${!p.online ? t.asleep : playing ? (p.left ? t.toGoShort(p.left) : t.ready) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
       <button data-kick="${p.id}" data-name="${esc(p.name)}" aria-label="${t.remove} ${esc(p.name)}" class="shrink-0 self-stretch px-3">✕</button>
     </li>`).join('') || `<li class="px-5 py-3 text-xl">${t.nobody}</li>`)
@@ -287,23 +339,26 @@ function flyIn() {
 }
 
 // Paper dots in the five colours, once, behind the name and the card.
-function celebrate() {
-  const w = currentWinners(state)[0]
+// `joined`: somebody else has the same number, which changes the screen but not the music.
+function celebrate(joined = false) {
+  const w = state.duel ? null : currentWinners(state)[0]
   const last = w ? (w.cells.length - 1) * beat(w) : 0
   const way = w?.pattern === 'line' ? direction(w.cells) : 'full'
   const hit = still.matches ? 0 : last + 290
-  track.setMood('party', hit / 1000 + 1.95)
-  setTimeout(() => {
-    track.sting('bingo')
-    if (speaks()) track.say(`bingo-${way}`)
-  }, hit)
+  if (!joined) {
+    track.setMood('party', hit / 1000 + 1.95)
+    setTimeout(() => {
+      track.sting('bingo')
+      if (speaks()) track.say(state.duel ? 'tie-win' : `bingo-${way}`)
+    }, hit)
+  }
   if (still.matches) return
   if (w) w.cells.forEach((_, i) => setTimeout(() => sound.clack(6), i * beat(w)))
-  $('winner')?.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(0.97)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { delay: last + 120, duration: 260, easing: 'ease-in', fill: 'backwards' })
+  if (!joined) $('winner')?.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(0.97)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { delay: last + 120, duration: 260, easing: 'ease-in', fill: 'backwards' })
   setTimeout(sound.stamp, hit)
   const room = $('won')
   if (!room) return
-  if (w?.pattern === 'line') beam(room, way, last)
+  if (w?.pattern === 'line') beam(room, last)
   const paper = Object.assign(document.createElement('div'), { className: 'pointer-events-none absolute inset-0 -z-10 overflow-hidden' })
   paper.setAttribute('aria-hidden', 'true')
   room.prepend(paper)
@@ -338,10 +393,12 @@ function celebrate() {
   Promise.allSettled(falls).then(() => paper.remove())
 }
 
-// The winning line runs on past the card, right across the stage.
-function beam(room, way, last) {
-  const cells = [...room.querySelectorAll('[data-won]')]
-  if (cells.length < 5) return
+// The winning line of every card on show runs on past it, right across the stage.
+function beam(room, last) {
+  const won = [...room.querySelectorAll('[data-won]')]
+  for (let i = 0; i < won.length; i += 5) shoot(room, won.slice(i, i + 5), last)
+}
+function shoot(room, cells, last) {
   const at = room.getBoundingClientRect()
   const [a, b] = [cells[0], cells[4]].map((el) => el.getBoundingClientRect())
   const thick = a.width
@@ -354,7 +411,7 @@ function beam(room, way, last) {
   setTimeout(() => cells.forEach((el, i) => el.animate([{}, { transform: 'scale(1.22)', zIndex: 10, offset: 0.4 }, {}], { delay: i * 70, duration: 380, easing: 'ease-out' })), last + 260)
 }
 
-const playOn = () => state?.paused && t.playOn[state.pattern] && host('playOn')
+const playOn = () => state?.paused && !tied() && !dueling() && t.playOn[state.pattern] && host('playOn')
 const newRound = () => state?.called.length && (state.paused || confirm(t.sureNew)) && host('newRound')
 const pickPattern = (pattern) => state && !state.called.length && !state.rolling && host('pattern', { pattern })
 function toggleSound() {
@@ -376,7 +433,7 @@ const help = () => ($('keys').open ? $('keys').close() : $('keys').showModal())
 // PageDown is what slide clickers send, so one of those works as a remote lever.
 const SHORTCUTS = [
   { show: [t.keySpace, '↓'], keys: [' ', 'arrowdown', 'pagedown'], label: t.keyDraw, run: pullLever },
-  { show: ['R'], keys: ['r'], label: t.keyRepeat, run: () => !state.rolling && state.called.length && track.say(state.called.at(-1), { cut: true }) },
+  { show: ['R'], keys: ['r'], label: t.keyRepeat, run: () => !state.rolling && state.called.length && track.say(balls(state).at(-1) ?? state.called.at(-1), { cut: true }) },
   { show: ['C'], keys: ['c'], label: t.keyPlayOn, run: playOn },
   { show: ['N'], keys: ['n'], label: t.keyNew, run: newRound },
   { show: ['1', '2'], keys: ['1', '2'], label: t.keyPattern, run: (key) => pickPattern(['line', 'full'][key - 1]) },
@@ -396,7 +453,7 @@ document.addEventListener('keydown', (e) => {
   const shortcut = SHORTCUTS.find((s) => s.keys.includes(key))
   if (!shortcut || ($('keys').open && key !== '?')) return
   // Space and arrows keep their normal job on a focused control, unless it is the lever itself.
-  if ([' ', 'arrowdown'].includes(key) && e.target.closest('button:not([data-do=draw]), input')) return
+  if ([' ', 'arrowdown'].includes(key) && e.target.closest('button:not([data-do=draw], [data-do=untie]), input')) return
   e.preventDefault()
   shortcut.run(key)
 })
@@ -405,6 +462,7 @@ document.addEventListener('click', (e) => {
   const button = e.target.closest('button')
   if (!button) return
   if (button.dataset.do === 'draw') pullLever()
+  if (button.dataset.do === 'untie') untie()
   if (button.dataset.do === 'playOn') playOn()
   if (button.dataset.do === 'newRound') newRound()
   if (button.dataset.kick && confirm(t.sureKick(button.dataset.name))) host('kick', { player: button.dataset.kick })
@@ -419,6 +477,27 @@ function announce() {
   const { pattern } = state
   shout({ title: t.goal[pattern], icon: goalIcon(pattern, 'size-[1em] my-1', 'fill-b'), size: 1, ms: 2500 })
   if (speaks()) track.say(`goal-${pattern}`)
+}
+
+// From the tie to its winner: tense music, one ball each, and a breath before the name.
+function versus(before) {
+  setTension(dueling())
+  if (!before.duel) {
+    track.setMood('tense', 2)
+    track.sting('verge')
+    if (speaks()) track.say('tie')
+    shout({ ...(big.matches ? { title: t.duel, mark: t.highest } : { title: t.highest }), size: 1, ms: 2600 })
+  }
+  if (!verdict) return
+  const { round } = state
+  setTimeout(() => {
+    if (!verdict || state.round !== round) return
+    verdict = false
+    setTension(false)
+    quiet()
+    render()
+    celebrate()
+  }, VERDICT_MS)
 }
 
 // Compares two moments of the same game and cheers for what changed.
@@ -463,21 +542,28 @@ function react(before, now, called) {
 
 const onState = withReveal((n) => cage.eject(n), (next) => {
   const before = state
-  const called = before && next.called.length === before.called.length + 1
+  const dropped = oneMore(before, next)
+  const called = dropped && !next.duel
   const won = before && next.paused && !before.paused
-  const begins = before && ((next.rolling && !next.called.length && !before.announced) || (before.paused && !next.paused && next.pattern !== before.pattern))
+  const joined = before?.paused && next.paused && next.round === before.round && currentWinners(next).length > currentWinners(before).length
+  const begins = before && ((next.rolling && !next.called.length && !(before.announced && before.round === next.round)) || (before.paused && !next.paused && next.round === before.round && next.pattern !== before.pattern))
   next.announced = before?.round === next.round && !next.paused && (before.announced || begins)
+  if (before?.duel?.turn >= 0 && next.duel?.turn === -1) verdict = true
+  if (!next.duel) verdict = false
   state = next
   render()
-  if (won) celebrate()
-  else if (!before) track.setMood(next.paused ? 'party' : 'calm')
-  if (called && !next.paused) flyIn()
-  if (called && speaks()) track.say(next.called.at(-1), { cut: true })
+  if (before && before.round !== next.round) quiet()
+  if (won || (joined && !next.duel)) celebrate(joined)
+  else if (!before) track.setMood(dueling() ? 'tense' : next.paused ? 'party' : 'calm')
+  if (dropped && (next.duel || !next.paused)) flyIn()
+  if (dropped && speaks()) track.say(balls(next).at(-1), { cut: true })
   if (begins) announce()
   // The number has the stage to itself first.
-  if (called) setTimeout(() => state.round === next.round && state.called.length === next.called.length && react(before, next, true), 1100)
+  if (next.duel) {
+    if (before && (!before.duel || dropped)) versus(before)
+  } else if (called) setTimeout(() => state.round === next.round && state.called.length === next.called.length && react(before, next, true), 1100)
   else if (before) react(before, next, false)
-  if (called || next.paused) mine = false
+  if (dropped || (next.paused && !next.rolling)) mine = false
 })
 
 fetch(`/events?key=${encodeURIComponent(key)}`, { signal: AbortSignal.timeout?.(3000) })

@@ -1,2 +1,4 @@
 test
 .game.json*
+.game.dev.json*
+dist-dev

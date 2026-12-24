@@ -25,11 +25,13 @@ LANGS = {
     'pt': dict(voice='pf_dora', lang='pt-br', speed=0.95, letters=['Bê', 'I', 'Ene', 'Gê', 'Ó'],
                number=lambda letter, n: f"Letra {letter}, número {words(n, ONES, TENS, ' e ')}!",
                lines={'goal-line': 'Atenção! Vale uma linha! Horizontal, vertical ou diagonal!', 'goal-full': 'Atenção! Agora vale a cartela cheia!', 'verge': 'Atenção! Falta só um!', 'streak3': 'Três seguidos! Que sorte!',
-                      'streak4': 'Quatro seguidos! Está pegando fogo!', 'streak5': 'Cinco seguidos! Ninguém segura!', 'streak6': 'Inacreditável! Não para mais!', 'bingo-row': 'Bingo! Linha na horizontal!', 'bingo-column': 'Bingo! Linha na vertical!', 'bingo-diagonal': 'Bingo! Linha na diagonal!', 'bingo-full': 'Bingo! Cartela cheia!'}),
+                      'streak4': 'Quatro seguidos! Está pegando fogo!', 'streak5': 'Cinco seguidos! Ninguém segura!', 'streak6': 'Inacreditável! Não para mais!', 'bingo-row': 'Bingo! Linha na horizontal!', 'bingo-column': 'Bingo! Linha na vertical!', 'bingo-diagonal': 'Bingo! Linha na diagonal!', 'bingo-full': 'Bingo! Cartela cheia!',
+                      'tie': 'Empate! Cada um tira uma bola, e a maior ganha!', 'tie-win': 'Acabou o empate! A maior bola ganhou!'}),
     'en': dict(voice='af_heart', lang='en-us', speed=0.95, letters='BINGO',
                number=lambda letter, n: f"Letter {letter}, number {words(n, EN_ONES, EN_TENS, '-')}!",
                lines={'goal-line': 'Attention! Any line wins! Across, down or diagonal!', 'goal-full': 'Attention! We are playing for the full card!', 'verge': 'Careful now! Just one to go!', 'streak3': 'Three in a row! How lucky!',
-                      'streak4': 'Four in a row! On fire!', 'streak5': 'Five in a row! Unstoppable!', 'streak6': 'Unbelievable! It just keeps going!', 'bingo-row': 'Bingo! A line across!', 'bingo-column': 'Bingo! A line down!', 'bingo-diagonal': 'Bingo! A diagonal!', 'bingo-full': 'Bingo! A full card!'}),
+                      'streak4': 'Four in a row! On fire!', 'streak5': 'Five in a row! Unstoppable!', 'streak6': 'Unbelievable! It just keeps going!', 'bingo-row': 'Bingo! A line across!', 'bingo-column': 'Bingo! A line down!', 'bingo-diagonal': 'Bingo! A diagonal!', 'bingo-full': 'Bingo! A full card!',
+                      'tie': 'It is a tie! Everyone draws a ball, and the highest one wins!', 'tie-win': 'The tie is broken! The highest ball wins!'}),
 }
 
 

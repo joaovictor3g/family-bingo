@@ -35,7 +35,7 @@ export function dealCard() {
 }
 
 export function newGame() {
-  return { hostKey: randomUUID().slice(0, 8), round: 1, startWith: 'line', pattern: 'line', called: [], rollAt: null, players: {}, winners: [] }
+  return { hostKey: randomUUID().slice(0, 8), round: 1, startWith: 'line', pattern: 'line', called: [], rollAt: null, players: {}, winners: [], duel: null }
 }
 
 const goals = (game) => GOALS[game.pattern]
@@ -58,7 +58,32 @@ export function streak(game, player) {
 }
 
 // Someone has won the current pattern: no more numbers until the caller decides what's next.
-export const paused = (game) => game.winners.some((w) => w.pattern === game.pattern)
+export const paused = (game) => finished(game).length > 0
+const finished = (game) => game.winners.filter((w) => w.pattern === game.pattern)
+
+// Several people finished on the same number: each of them draws one ball from a full cage, and the highest wins.
+// They go in the order in which they called bingo, so `balls` lines up with the winners.
+export function untie(game) {
+  if (!game.duel && finished(game).length > 1) game.duel = { balls: [] }
+}
+
+// `turn` is who draws next, `best` who has won. Each is -1 until, or once, it means nothing.
+export function duel(game) {
+  if (!game.duel) return null
+  const { balls } = game.duel
+  const entrants = finished(game).map(({ id, name }, i) => ({ id, name, n: balls[i] ?? null }))
+  const over = balls.length === entrants.length
+  return { entrants, turn: over ? -1 : balls.length, best: over ? balls.indexOf(Math.max(...balls)) : -1 }
+}
+
+function duelBall(game) {
+  const { balls } = game.duel
+  const left = Array.from({ length: 75 }, (_, i) => i + 1).filter((n) => !balls.includes(n))
+  balls.push(left[randomInt(left.length)])
+  const { entrants, best } = duel(game)
+  // Only one of them keeps the star.
+  if (best >= 0) entrants.forEach(({ id }, i) => i !== best && game.players[id] && game.players[id].wins--)
+}
 
 export function join(game, rawName) {
   const name = String(rawName ?? '').trim().replace(/\s+/g, ' ').slice(0, 18)
@@ -91,22 +116,25 @@ export function claim(game, id) {
   const player = game.players[id]
   const left = missing(game, player)
   if (left > 0) return { ok: false, left }
-  if (!game.winners.some((w) => w.id === id && w.pattern === game.pattern)) {
+  if (!finished(game).some((w) => w.id === id)) {
+    if (duel(game)?.turn === -1) return { ok: false, left: 0 } // too late, the tie has been broken
     const cells = goals(game).find((g) => g.every((i) => player.marks.includes(i)))
     game.winners.push({ id, name: player.name, pattern: game.pattern, card: player.card, marks: [...player.marks], cells })
     player.wins++
-    game.rollAt = null
+    if (!game.duel) game.rollAt = null
   }
   return { ok: true }
 }
 
 // `count` is how many numbers the caller's screen was showing, so a double tap draws only once.
 export const canDraw = (game, count) => !paused(game) && count === game.called.length && count < 75
+const canDuel = (game, count) => duel(game)?.turn === count
 
-export function draw(game, count) {
+// `wanted` picks the ball when it is still in the cage; only dev mode uses it.
+export function draw(game, count, wanted) {
   if (!canDraw(game, count)) return null
   const left = Array.from({ length: 75 }, (_, i) => i + 1).filter((n) => !game.called.includes(n))
-  const n = left[randomInt(left.length)]
+  const n = left.includes(wanted) ? wanted : left[randomInt(left.length)]
   game.called.push(n)
   for (const p of Object.values(game.players)) if (p.auto) catchUp(game, p)
   return n
@@ -114,15 +142,16 @@ export function draw(game, count) {
 
 // Pulling the lever sets when the ball will drop. Whoever notices that the time has come settles it.
 export function pull(game, count, dropAt) {
-  if (game.rollAt || !canDraw(game, count)) return false
+  if (game.rollAt || !(game.duel ? canDuel : canDraw)(game, count)) return false
   game.rollAt = dropAt
   return true
 }
 
-export function settle(game, now) {
+export function settle(game, now, wanted) {
   if (!game.rollAt || now < game.rollAt) return
   game.rollAt = null
-  draw(game, game.called.length)
+  if (game.duel) duelBall(game)
+  else draw(game, game.called.length, wanted)
 }
 
 export function setPattern(game, pattern) {
@@ -132,7 +161,10 @@ export function setPattern(game, pattern) {
 
 export function playOn(game) {
   const next = ORDER[ORDER.indexOf(game.pattern) + 1]
-  if (next && paused(game)) game.pattern = next
+  const tied = finished(game).length > 1 && duel(game)?.turn !== -1
+  if (!next || !paused(game) || tied) return
+  game.pattern = next
+  game.duel = null
 }
 
 export function newRound(game) {
@@ -141,6 +173,7 @@ export function newRound(game) {
   game.called = []
   game.rollAt = null
   game.winners = []
+  game.duel = null
   for (const p of Object.values(game.players)) {
     p.card = dealCard()
     p.marks = [FREE]

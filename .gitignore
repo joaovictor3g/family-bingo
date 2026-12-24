@@ -1,6 +1,8 @@
 node_modules
 dist
+dist-dev
 .game.json*
+.game.dev.json*
 .env*
 .vercel
 .DS_Store
