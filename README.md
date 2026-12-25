@@ -165,6 +165,10 @@ Run the tests with `npm test`. To change the music or the voice, edit `scripts/a
 
 There is also a version for Vercel with a Neon database in `api/`. It has never been deployed, so treat it as a starting point.
 
+### Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add room codes` or `fix: keep the music playing`. `npm install` sets up a Git hook that checks them with commitlint.
+
 ## Credits
 
 - The music was written for this game and is played with [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) by S. Christian Collins.
