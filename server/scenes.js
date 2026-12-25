@@ -65,6 +65,7 @@ export const SCENES = [
   { id: 'win-falling', group: 'win', name: ['Diagonal ↘', 'Diagonal ↘'], stage: { fill: 8, focus: [win(FALLING)] }, steps: claim },
   { id: 'win-rising', group: 'win', name: ['Diagonal ↗', 'Diagonal ↗'], stage: { fill: 8, focus: [win(RISING)] }, steps: claim },
   { id: 'win-full', group: 'win', name: ['Cartela cheia', 'Full card'], stage: { pattern: 'full', fill: 6, focus: [win(FULL)] }, steps: claim },
+  { id: 'win-long', group: 'win', name: ['Nome comprido', 'Long name'], stage: { fill: 8, focus: [win(FALLING)], names: ['Maria Eduarda Lima'] }, steps: claim },
   { id: 'win-streak', group: 'win', name: ['4 seguidos e bingo', '4 in a row and bingo'], stage: { fill: 6, focus: [win(FALLING, { streak: 4 })] }, steps: claim },
   { id: 'win-on', group: 'win', name: ['Linha, e segue para a cheia', 'Line, then on to the full card'], stage: { fill: 8, focus: [win(ROW)] }, steps: ['pull', 'claim', 'playOn', 'pull'] },
   { id: 'win-new', group: 'win', name: ['Bingo e nova rodada', 'Bingo, then a new round'], stage: { pattern: 'full', fill: 6, focus: [win(FULL)] }, steps: ['pull', 'claim', 'newRound', 'pull'] },
