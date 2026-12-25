@@ -30,6 +30,7 @@ const dev = DEV ? (await import('./server/dev.js')).createDev() : null
 const handle = createApp({ store, joinUrl, dev })
 
 const server = createServer(async (req, res) => {
+  if (!URL.canParse(req.url, 'http://x')) return res.writeHead(400).end() // such as '//'
   const url = new URL(req.url, 'http://x')
   if ((await handle(req, res, url.pathname, url.searchParams)) !== false) return
   const path = url.pathname === '/' ? '/index.html' : url.pathname === '/host' ? '/host.html' : DEV && url.pathname === '/dev' ? '/dev.html' : normalize(url.pathname)
