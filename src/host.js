@@ -143,7 +143,7 @@ function lobby() {
       <input type="radio" id="pattern-${value}" name="pattern" value="${value}" class="size-5 accent-ink" ${state.pattern === value ? 'checked' : ''} />${goalIcon(value, 'size-7')}${t.startWith[value]}
     </label>`
   return `
-    <h1 class="poster grid h-[27vh] shrink-0 grid-cols-5 border-b-2 border-ink text-[min(36vw,30vh)]" aria-label="Bingo">${bigLetters}</h1>
+    <h1 class="poster grid h-[27vh] shrink-0 grid-cols-5 border-b-2 border-ink text-[min(29vw,30vh)]" aria-label="Bingo">${bigLetters}</h1>
     <div class="flex flex-1 flex-wrap items-center gap-x-10 gap-y-4 p-5 lg:flex-nowrap lg:px-8">
       ${qr('w-[min(39vh,100%)] lg:w-[44vh] shrink-0')}
       <div class="min-w-0">

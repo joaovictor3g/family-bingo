@@ -56,7 +56,7 @@ function paint(canvas, n) {
   c.fillStyle = COLUMN[column(n)]
   c.fillRect(0, 0, 512, 256)
   c.textAlign = 'center'
-  c.font = '900 94px "Sofia Sans Extra Condensed", Impact, sans-serif'
+  c.font = '900 94px "Lilita One", Impact, sans-serif'
   for (const x of [0, 128, 256, 384, 512]) {
     c.fillStyle = token('paper')
     c.beginPath()
@@ -239,7 +239,7 @@ export function createCage(canvas, { flood, shelf, limit, sound }) {
   }
   const all = Array.from({ length: 75 }, (_, i) => makeBall(i + 1))
   // Painted once with a stand-in font, then again when the real one arrives.
-  document.fonts.load('900 94px "Sofia Sans Extra Condensed"').then(() => {
+  document.fonts.load('900 94px "Lilita One"').then(() => {
     for (const b of all) {
       paint(b.picture, b.n)
       b.map.needsUpdate = true
