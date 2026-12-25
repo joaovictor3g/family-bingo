@@ -58,6 +58,10 @@ function showGame() {
         </label>
         ${langButton}
       </div>
+      <section id="late" class="absolute inset-x-0 top-32 bottom-11 z-20 flex flex-col justify-center border-t-2 border-ink bg-paper px-4" hidden>
+        <p class="poster text-7xl leading-none text-balance">${t.nextRound}</p>
+        <p class="pt-4 text-xl font-bold">${t.nextRoundWhy}</p>
+      </section>
       <section id="duel" class="absolute inset-x-0 top-32 bottom-11 z-20 flex flex-col border-t-2 border-ink bg-paper" hidden></section>
     </main>
     <p id="note" role="status" class="sr-only"></p>`
@@ -171,6 +175,7 @@ function lightUp(cells) {
 // What changed for this card since the last update.
 function react(before) {
   const { me, called, paused, pattern, round } = state
+  if (before?.me.waiting && !me.waiting) navigator.vibrate?.([80, 60, 80]) // the card is here
   if (me.myTurn && !state.rolling && !before?.me.myTurn) navigator.vibrate?.([80, 60, 80])
   if (!before || paused || before.round !== round || before.pattern !== pattern) return
   if (me.left === 0 && before.me.left > 0) {
@@ -205,6 +210,7 @@ async function tap(el, cell) {
 function render() {
   const { me } = state
   $('auto').checked = me.auto
+  $('late').hidden = !me.waiting
 
   if ($('card')._cards !== me.card.join()) {
     $('card')._cards = me.card.join()

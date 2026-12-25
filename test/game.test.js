@@ -160,3 +160,25 @@ test('a tie: each draws one ball in turn, the highest wins and keeps the star', 
     assert.equal(g.duel, null)
   }
 })
+
+test('joining after the first number means waiting for the next round', () => {
+  const { g, ps: [first] } = setup()
+  assert.equal(first.waiting, undefined)
+  b.draw(g, 0)
+  const { id } = b.join(g, 'Late')
+  const late = g.players[id]
+  while (g.called.length < 75) b.draw(g, g.called.length)
+  b.setAuto(g, late, true)
+  assert.equal(b.mark(g, late, 0), false)
+  assert.deepEqual(late.marks, [12])
+  assert.equal(b.streak(g, late), 0)
+  assert.equal(b.claim(g, id).ok, false)
+  b.setAuto(g, first, true)
+  b.claim(g, Object.keys(g.players)[0])
+  b.playOn(g)
+  assert.equal(b.claim(g, id).ok, false, 'not for the full card either')
+  b.newRound(g)
+  assert.equal(late.waiting, undefined)
+  g.called.push(late.card[0])
+  assert.equal(b.mark(g, late, 0), true)
+})

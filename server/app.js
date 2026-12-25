@@ -34,7 +34,7 @@ function act(game, action, body) {
 }
 
 // The line somebody is closest to, as [cell, marked] pairs. Not worth showing for a full card.
-const near = (game, p) => (game.pattern === 'line' ? bingo.nearest(game, p).cells.map((i) => [i, p.marks.includes(i)]) : null)
+const near = (game, p) => (game.pattern === 'line' && !p.waiting ? bingo.nearest(game, p).cells.map((i) => [i, p.marks.includes(i)]) : null)
 
 function viewFor(game, { id, host }, online, joinUrl, screens) {
   const { round, pattern, called, winners } = game
@@ -43,7 +43,7 @@ function viewFor(game, { id, host }, online, joinUrl, screens) {
   if (host) {
     const players = Object.entries(game.players).map(([pid, p]) => ({
       id: pid, name: p.name, wins: p.wins, left: bingo.missing(game, p), online: online.has(pid),
-      streak: bingo.streak(game, p), near: near(game, p),
+      streak: bingo.streak(game, p), near: near(game, p), waiting: Boolean(p.waiting),
     }))
     return { ...base, players, joinUrl, screens }
   }
@@ -52,7 +52,7 @@ function viewFor(game, { id, host }, online, joinUrl, screens) {
   const claimed = winners.some((w) => w.id === id && w.pattern === pattern)
   const seat = duel ? duel.entrants.findIndex((e) => e.id === id) : -1
   const won = claimed && (duel?.turn !== -1 || duel.best === seat)
-  return { ...base, me: { name: p.name, card: p.card, marks: p.marks, auto: p.auto, left: bingo.missing(game, p), near: near(game, p), streak: bingo.streak(game, p), won, claimed, myTurn: seat >= 0 && duel.turn === seat } }
+  return { ...base, me: { name: p.name, card: p.card, marks: p.marks, auto: p.auto, left: bingo.missing(game, p), near: near(game, p), streak: bingo.streak(game, p), won, claimed, waiting: Boolean(p.waiting), myTurn: seat >= 0 && duel.turn === seat } }
 }
 
 async function readBody(req) {

@@ -82,7 +82,7 @@ export const SCENES = [
   { id: 'hand', group: 'phone', name: ['Marcar na mão e gritar bingo', 'Mark by hand and call bingo'], stage: { fill: 8, focus: [win(FALLING)], byHand: true }, steps: ['pull', 'tap', 'bingo'] },
   { id: 'false-bingo', group: 'phone', name: ['Bingo falso', 'False bingo'], stage: { fill: 12 }, steps: ['pull', 'bingo'] },
   { id: 'not-called', group: 'phone', name: ['Tocar em número que não saiu', 'Tap a number not called'], stage: { fill: 12 }, steps: ['pull', 'wrongTap'] },
-  { id: 'late', group: 'phone', name: ['Alguém entra no meio', 'Someone joins midway'], stage: { fill: 12 }, steps: ['join'] },
+  { id: 'late', group: 'phone', name: ['Caio entra no meio e joga na próxima', 'Caio joins midway and plays the next one'], stage: { fill: 12 }, steps: ['join', 'pull', 'newRound'] },
   { id: 'kicked', group: 'phone', name: ['Bia sai do jogo', 'Bia is removed'], stage: { fill: 12 }, steps: ['kick'] },
 
   { id: 'asleep', group: 'trouble', name: ['Celulares bloqueados', 'Phones asleep'], stage: { fill: 12, asleep: [2, 3] }, steps: pull },

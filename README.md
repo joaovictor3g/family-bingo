@@ -86,6 +86,7 @@ The caller's link has a key in it, so players can't draw numbers. The terminal a
 - Classic 75-ball bingo with 5 × 5 cards and a free centre.
 - A round is played for a line first, then goes on to the full card. You can also choose full card only before the first number.
 - If several people finish on the same number, there is a tie-break: each draws a ball from a full cage, on their own phone, and the highest wins.
+- Whoever joins after the first number waits for the next round, so nobody can shop for a lucky card.
 - Up to 60 players.
 
 ## Caller shortcuts
