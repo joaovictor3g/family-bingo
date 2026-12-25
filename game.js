@@ -51,6 +51,13 @@ export function nearest(game, player) {
     .reduce((best, g) => (g.left < best.left ? g : best))
 }
 
+// The numbers that would finish this card right now, for somebody who needs only one more.
+export function needs(game, player) {
+  if (player.waiting) return []
+  const open = goals(game).map((cells) => cells.filter((i) => !player.marks.includes(i))).filter((left) => left.length === 1)
+  return [...new Set(open.map(([i]) => player.card[i]))].filter((n) => !game.called.includes(n))
+}
+
 // How many of the latest numbers in a row were on this card.
 export function streak(game, player) {
   if (player.waiting) return 0

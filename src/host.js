@@ -1,6 +1,6 @@
 import { $, COLORS, LETTERS, VERDICT_MS, balls, bigLetters, column, currentWinners, direction, esc, langButton, leader, listen, oneMore, post, setHTML, store, t, version, winnersParts, withReveal } from './shared.js'
 import { createCage } from './cage.js'
-import { goalIcon, lineIcon, list, quiet, setTension, shout, stageLayers } from './moments.js'
+import { goalIcon, isRare, lineIcon, list, quiet, setTension, shout, stageLayers } from './moments.js'
 import { OPEN_MS, SLAM_MS, backdrop, beat, burst, calm, clearCurtain, curtain, drizzle, fill, hop, stamp, winningCells } from './win.js'
 import * as track from './soundtrack.js'
 import * as noise from './sound.js'
@@ -14,7 +14,7 @@ const big = matchMedia('(min-width: 1024px)')
 let music = (store.get('music') ?? (big.matches ? 'on' : 'off')) === 'on'
 const speaks = () => (big.matches ? mine || !document.hidden : mine && state.screens < 2)
 
-const primary = 'bg-ink px-8 py-5 text-3xl font-bold text-paper disabled:opacity-35'
+const primary = 'bg-ink px-8 py-5 text-3xl font-bold text-paper not-disabled:hover:text-i disabled:opacity-35'
 const secondary = 'border-2 border-ink bg-paper px-6 py-4 text-xl font-bold'
 
 $('app').innerHTML = `
@@ -262,13 +262,14 @@ function call() {
 function board() {
   const last = state.called.at(-1)
   const set = new Set(state.called)
+  const hot = new Set(state.players.flatMap((p) => p.needs)) // somebody wins with this one
   return `
     <div class="poster grid shrink-0 grid-cols-5 border-t-2 border-ink text-center text-2xl lg:grid-cols-1 lg:text-[min(3.9vh,2.6vw)]">
       ${LETTERS.map((l, c) => `
         <div class="grid border-ink lg:grid-cols-16 ${c ? 'max-lg:border-l-2 lg:border-t-2' : ''}">
           <div class="pt-[0.2em] pb-[0.1em] ${COLORS[c]}">${l}</div>
           ${Array.from({ length: 15 }, (_, i) => c * 15 + i + 1).map((n) => `
-            <div class="border-ink pt-[0.2em] pb-[0.1em] max-lg:border-t-2 lg:border-l-2 ${n === last ? 'bg-ink text-paper' : set.has(n) ? COLORS[c] : 'text-faint'}">${n}</div>`).join('')}
+            <div class="border-ink pt-[0.2em] pb-[0.1em] max-lg:border-t-2 lg:border-l-2 ${n === last ? 'bg-ink text-paper' : set.has(n) ? COLORS[c] : hot.has(n) ? 'relative' : 'text-faint'}">${hot.has(n) ? `<i class="absolute top-1/2 left-1/2 -mt-[0.58em] -ml-[0.7em] h-[1.16em] w-[1.4em] animate-hot rounded-[50%] border-[0.1em] border-b"></i>` : ''}${n}</div>`).join('')}
         </div>`).join('')}
     </div>`
 }
@@ -301,13 +302,31 @@ function render() {
   $('count').textContent = players.length || ''
 
   const list = playing ? [...players].sort((a, b) => a.waiting - b.waiting || a.left - b.left || a.name.localeCompare(b.name)) : players
-  setHTML($('players'), list.map((p) => `
-    <li class="group relative flex items-center gap-2 border-b-2 border-ink pl-5 text-xl ${list.length < 13 ? 'lg:text-[max(1.25rem,min(2.7vh,1.45vw))]' : ''} ${playing && p.left <= 1 ? 'bg-i' : ''}">
+  setPlayers(list.map((p) => `
+    <li data-id="${p.id}" class="group relative flex items-center gap-2 border-b-2 border-ink pl-5 text-xl ${list.length < 13 ? 'lg:text-[max(1.25rem,min(2.7vh,1.45vw))]' : ''} ${playing && p.left <= 1 ? 'bg-i' : ''}">
       <span class="min-w-0 truncate py-2.5 font-bold ${p.online ? '' : 'text-faint'}">${esc(p.name)}</span>
       ${p.wins && !dueling() && !tied() ? `<span class="shrink-0 text-[0.8em]" aria-label="${p.wins} ${t.wins}">★${p.wins}</span>` : ''}
-      <span class="ml-auto flex shrink-0 items-center gap-2 text-[0.8em] lg:pr-4">${!p.online ? t.asleep : p.waiting ? t.waits : playing ? (p.left ? t.toGoShort(p.left) : t.ready) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
+      ${playing && !paused && p.streak > 1 ? `<span class="poster shrink-0 animate-badge bg-ink px-[0.3em] pt-[0.26em] pb-[0.12em] text-[1.15em] text-i" aria-label="${t.inARow(p.streak)}">${p.streak}x</span>` : ''}
+      <span class="ml-auto flex shrink-0 items-center gap-2 text-[0.8em] lg:pr-4">${!p.online ? t.asleep : p.waiting ? t.waits : playing ? (!p.left ? t.ready : p.needs.length === 1 ? t.needsShort(p.needs[0]) : t.toGoShort(p.left)) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
       <button data-kick="${p.id}" data-name="${esc(p.name)}" aria-label="${t.remove} ${esc(p.name)}" class="shrink-0 self-stretch px-3 lg:absolute lg:inset-y-0 lg:right-0 lg:bg-ink lg:text-paper lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100">✕</button>
     </li>`).join('') || `<li class="px-5 py-3 text-xl">${t.nobody}</li>`)
+}
+
+// People slide to their new place when the order changes, and whoever joins walks in.
+function setPlayers(html) {
+  const ul = $('players')
+  const first = ul._html === undefined
+  const was = new Map([...ul.children].map((li) => [li.dataset.id, li.offsetTop]))
+  if (ul._html === html) return
+  setHTML(ul, html)
+  if (first || still.matches) return
+  for (const li of ul.children) {
+    const from = was.get(li.dataset.id)
+    if (from === undefined && li.dataset.id) {
+      li.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(-2%)', offset: 0.7 }, { transform: 'none' }], { duration: 380, easing: 'ease-out' })
+      if (!state.called.length) sound.stamp()
+    } else if (from !== li.offsetTop) li.animate([{ transform: `translateY(${from - li.offsetTop}px)` }, { transform: 'none' }], { duration: 450, easing: 'cubic-bezier(.3,.9,.3,1)' })
+  }
 }
 
 // The number leaves downwards when the lever comes down, and the next one flies out of its ball.
@@ -459,7 +478,7 @@ document.addEventListener('change', (e) => e.target.name === 'pattern' && pickPa
 // What is being played for, said and shown when that starts.
 function announce() {
   const { pattern } = state
-  shout({ title: t.goal[pattern], icon: goalIcon(pattern, 'size-[1em] my-1', 'fill-b'), size: 1, ms: 2500 })
+  shout({ title: t.goal[pattern], icon: goalIcon(pattern, 'size-[1em]', 'fill-b'), look: 'goal', size: 1, ms: 2500 })
   if (speaks()) track.say(`goal-${pattern}`)
 }
 
@@ -496,10 +515,12 @@ function react(before, now, called) {
   const same = before.pattern === pattern && before.round === now.round
 
   const best = called ? Math.max(0, ...players.map((p) => p.streak)) : 0
-  if (best > 1) {
+  if (best > 1 && !isRare(best, players.filter((p) => !p.waiting).length)) cage.cheer(best)
+  else if (best > 1) {
     const names = players.filter((p) => p.streak === best).map((p) => p.name)
     shout({
-      title: list(names), mark: t.inARow(best), size: Math.min(4, best - 1), ms: 1700 + Math.min(best, 5) * 250,
+      title: list(names), mark: t.inARow(best), numbers: now.called.slice(-Math.min(best, 6)), look: best > 4 ? 'party' : 'streak', size: Math.min(4, best - 1), ms: 1900 + Math.min(best, 6) * 330,
+      pop: () => sound.clack(6),
       begin() {
         cage.cheer(best)
         track.sting(`streak${Math.min(best, 5)}`)
@@ -513,7 +534,8 @@ function react(before, now, called) {
     const first = !before.players.some((p) => p.left <= 1)
     if (first) track.setMood('tense', 2)
     shout({
-      title: list(near.map((p) => p.name)), mark: t.oneToGo, icon: near[0].near ? lineIcon(near[0].near, 'size-[1em] my-1') : '', size: 2, ms: 2300,
+      title: list(near.map((p) => p.name)), mark: t.oneToGo, icon: near.length === 1 && near[0].near ? lineIcon(near[0].near, 'size-[1em]') : '',
+      numbers: [...new Set(near.flatMap((p) => p.needs))].slice(0, 4), look: 'verge', size: 2, ms: 2900,
       begin() {
         if (!first) return
         track.sting('verge')

@@ -65,9 +65,11 @@ The caller's link has a key in it, so players can't draw numbers. The terminal a
 
 **Music that follows the game.** It stays calm in the background, gets tense when someone is one number away, and turns into a party when they win.
 
-**Streaks.** When the last two, three or more numbers in a row were all on someone's card, their name crosses the screen and the balls hop.
+**Streaks.** When the last numbers in a row were all on someone's card, their name crosses the screen with the balls that did it, and five in a row gets a parade. The more people play, the longer a streak has to be, so it stays special.
 
 ![Ana's card had the last three numbers](docs/streak.png)
+
+**One to go.** The room sees who needs one more and which number it is, circled on the board.
 
 **Lines in every direction.** Rows, columns and both diagonals count. The winning line lights up on the card and shoots across the screen the way it was made.
 

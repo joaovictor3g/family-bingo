@@ -62,13 +62,16 @@ export function hop(room, delay) {
 // `shape` is roughly how many times wider than high that is.
 const pen = document.createElement('canvas').getContext('2d')
 const LEADING = 0.86
+// How wide a text is in the poster type, in ems.
+export function measure(text) {
+  pen.font = `900 100px ${getComputedStyle(document.documentElement).getPropertyValue('--font-poster')}`
+  return pen.measureText(text).width / 100
+}
 export function fill(text, wide, high, shape) {
-  pen.font = '900 100px "Sofia Sans Extra Condensed", Impact, sans-serif'
-  const measure = (s) => pen.measureText(s).width / 100
   const words = text.split(' ')
   let best = null
   for (let count = 1; count <= Math.min(4, words.length); count++) {
-    const lines = split(words, count, measure)
+    const lines = split(words, count)
     const width = Math.max(...lines.map(measure), 0.9)
     const size = Math.min(shape / width, 1 / (count * LEADING))
     if (!best || size > best.size * 1.05) best = { size, lines, width, count }
@@ -76,11 +79,11 @@ export function fill(text, wide, high, shape) {
   return { lines: best.lines, size: `min(calc(${wide} / ${(best.width * 1.03).toFixed(3)}), calc(${high} / ${(best.count * LEADING).toFixed(3)}))` }
 }
 // Words into `count` lines, as even as they come.
-function split(words, count, measure) {
+function split(words, count) {
   if (count === 1) return [words.join(' ')]
   let best = null
   for (let i = 1; i <= words.length - count + 1; i++) {
-    const lines = [words.slice(0, i).join(' '), ...split(words.slice(i), count - 1, measure)]
+    const lines = [words.slice(0, i).join(' '), ...split(words.slice(i), count - 1)]
     const width = Math.max(...lines.map(measure))
     if (!best || width < best.width) best = { lines, width }
   }

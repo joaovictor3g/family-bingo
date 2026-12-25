@@ -43,7 +43,7 @@ function viewFor(game, { id, host }, online, joinUrl, screens) {
   if (host) {
     const players = Object.entries(game.players).map(([pid, p]) => ({
       id: pid, name: p.name, wins: p.wins, left: bingo.missing(game, p), online: online.has(pid),
-      streak: bingo.streak(game, p), near: near(game, p), waiting: Boolean(p.waiting),
+      streak: bingo.streak(game, p), near: near(game, p), needs: bingo.needs(game, p), waiting: Boolean(p.waiting),
     }))
     return { ...base, players, joinUrl, screens }
   }

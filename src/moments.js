@@ -1,5 +1,6 @@
 // The things worth a cheer: streaks, one to go, and what is being played for.
-import { $, esc, t } from './shared.js'
+import { $, disc, esc, t } from './shared.js'
+import { measure } from './win.js'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 const ACROSS = [10, 11, 12, 13, 14]
@@ -39,9 +40,22 @@ export function setTension(on) {
   if (!current) rays(false)
 }
 
-// `size`: 1 to 4. `mark` is the part that jumps.
-export function shout({ title, mark = '', icon = '', size = 1, ms = 2000, begin }) {
-  queue.push({ title, mark, icon, size, ms, begin })
+// How rare a streak has to be to stop the room. A number is on a card about one time in three, so with ten people
+// somebody has two in a row on most balls. The band is for what happens about once in four; the rest gets a badge.
+export const isRare = (streak, players) => players * 0.32 ** streak < 0.35
+
+// Every kind of news has a look of its own.
+const LOOKS = {
+  streak: ['bg-ink text-paper', 'text-i'],
+  party: ['animate-parade bg-[linear-gradient(100deg,var(--color-b)_0_20%,var(--color-i)_0_40%,var(--color-n)_0_60%,var(--color-g)_0_80%,var(--color-o)_0)] bg-size-[50%_100%] border-y-6 border-ink', 'bg-ink text-i px-[0.16em]'],
+  verge: ['bg-i border-y-6 border-ink', 'bg-ink text-i px-[0.16em]'],
+  goal: ['bg-paper border-y-6 border-ink', ''],
+}
+const HIGH = ['', 9.5, 11, 13, 15.5] // of the screen, for each size
+
+// `size`: 1 to 4. `mark` is the part that jumps. `numbers` are shown as balls, popping in one by one.
+export function shout({ title, mark = '', icon = '', look = 'streak', numbers = [], size = 1, ms = 2000, begin, pop }) {
+  queue.push({ title, mark, icon, look, numbers, size, ms, begin, pop })
   if (!current) next()
 }
 
@@ -54,15 +68,26 @@ function next() {
   const m = queue.shift()
   if (!m) return rays(false)
   const band = document.createElement('div')
-  band.className = `pointer-events-none absolute -inset-x-[5%] top-[7%] z-10 flex -rotate-3 items-center justify-center gap-[0.45em] bg-ink px-[8%] text-paper lg:top-[5%] ${['', 'py-3 text-5xl lg:text-[9.5vh]', 'py-3 text-5xl lg:text-[11vh]', 'py-4 text-6xl lg:text-[13vh]', 'py-4 text-6xl lg:py-3 lg:text-[15.5vh]'][m.size]}`
-  band.innerHTML = `${m.icon}<span class="poster min-w-0 truncate pt-[0.1em] pb-[0.04em]">${esc(m.title)}</span>${m.mark ? `<span class="poster mark shrink-0 origin-left pt-[0.1em] pb-[0.04em] text-i">${esc(m.mark)}</span>` : ''}`
+  const [skin, marker] = LOOKS[m.look]
+  // Everything fits on one line, however long the name.
+  const ems = measure(m.title) + (m.mark ? measure(m.mark) + 0.8 : 0) + (m.icon ? 1.45 : 0) + (m.numbers.length ? m.numbers.length * 0.88 + 0.55 : 0)
+  band.className = `pointer-events-none absolute -inset-x-[5%] top-[7%] z-10 flex -rotate-3 items-center justify-center gap-[0.4em] px-[8%] py-[0.2em] text-(length:--small) whitespace-nowrap lg:top-[5%] lg:text-(length:--big) ${skin}`
+  band.style.setProperty('--small', `min(3.75rem, ${(90 / ems).toFixed(2)}vw)`)
+  band.style.setProperty('--big', `min(${HIGH[m.size]}vh, calc((100vw - var(--side)) * 0.92 / ${ems.toFixed(2)}))`)
+  band.innerHTML = `${m.icon}<span class="poster pt-[0.1em] pb-[0.04em]">${esc(m.title)}</span>${m.numbers.length ? `<span class="flex gap-[0.06em] text-[0.9em]">${m.numbers.map((n) => disc(n, m.look === 'verge' ? 'ball outline-[0.07em] outline-paper' : 'ball')).join('')}</span>` : ''}${m.mark ? `<span class="poster mark origin-left pt-[0.1em] pb-[0.04em] ${marker}">${esc(m.mark)}</span>` : ''}`
   $('cageview').append(band)
   const { matches: calm } = still
   if (!calm) {
     const slope = 'rotate(-3deg)'
     band.animate([{ transform: `translateX(-112%) ${slope} skewX(-14deg)` }, { transform: `translateX(2%) ${slope} skewX(6deg)`, offset: 0.7 }, { transform: `${slope}` }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' })
     const jump = 1.06 + m.size * 0.04
-    band.querySelector('.mark')?.animate([{ transform: 'none' }, { transform: `scale(${jump}) rotate(-3deg)` }, { transform: 'none' }], { duration: 250, iterations: Math.floor((m.ms - 500) / 250), delay: 340, easing: 'ease-out' })
+    const counted = 300 + m.numbers.length * 130
+    band.querySelectorAll('.ball').forEach((ball, i) => {
+      ball.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.35)', offset: 0.55 }, { transform: 'none' }], { duration: 260, delay: 300 + i * 130, easing: 'ease-out', fill: 'backwards' })
+      setTimeout(() => m.pop?.(i), 420 + i * 130)
+    })
+    if (m.numbers.length) band.querySelector('.mark')?.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { duration: 120, delay: counted, fill: 'backwards' })
+    band.querySelector('.mark')?.animate([{ transform: 'none' }, { transform: `scale(${jump}) rotate(-3deg)` }, { transform: 'none' }], { duration: 250, iterations: Math.max(1, Math.floor((m.ms - counted - 200) / 250)), delay: counted + 60, easing: 'ease-out' })
     if (m.size > 1) rays(true)
     // The stage takes the blow of a big one.
     if (m.size > 2) $('cageview').animate([{}, { transform: `translate(-${m.size * 3}px, ${m.size * 2}px)` }, { transform: `translate(${m.size * 3}px, -${m.size}px)` }, { transform: `translate(-${m.size}px, ${m.size}px)` }, {}], { duration: 260, delay: 200 })

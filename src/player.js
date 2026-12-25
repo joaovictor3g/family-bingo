@@ -1,5 +1,5 @@
 import NoSleep from 'nosleep.js'
-import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, VERDICT_MS, balls, leader, setHTML, store, t, winnersText, withReveal, currentWinners, direction } from './shared.js'
+import { $, COLORS, LETTERS, disc, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, VERDICT_MS, balls, leader, setHTML, store, t, winnersText, withReveal, currentWinners, direction } from './shared.js'
 import { SLAM_MS, backdrop, beat, burst, calm, clearCurtain, curtain, drizzle, fill, hop, stamp, winningCells } from './win.js'
 
 const app = $('app')
@@ -52,7 +52,10 @@ function showGame() {
       <div class="@container-size min-h-0 flex-1">
         <div id="card" class="grid h-full grid-cols-5 grid-rows-5"></div>
       </div>
-      <button id="bingo" class="poster shrink-0 border-t-2 border-ink py-4 text-6xl">BINGO!</button>
+      <div class="relative flex shrink-0">
+        <button id="bingo" class="poster"><span class="inline-block">BINGO!</span></button>
+        <p id="reply" class="absolute inset-0 grid place-items-center bg-ink poster px-4 text-center text-[min(2.5rem,10vw)] text-balance text-paper" aria-hidden="true" hidden></p>
+      </div>
       <div class="flex shrink-0 items-center justify-between gap-3 bg-ink px-4 text-[min(1rem,4.3vw)] whitespace-nowrap pb-[max(0.25rem,env(safe-area-inset-bottom))] text-paper">
         <label class="flex items-center gap-2 py-2.5">
           <input id="auto" type="checkbox" class="size-5 accent-i" />${t.auto}
@@ -161,6 +164,7 @@ function note(message) {
   clearTimeout(noteTimer)
   noteTimer = setTimeout(() => { flash = ''; renderNote() }, 2500)
   renderNote()
+  if (!still.matches) $('reply').animate([{}, { transform: 'translateX(-10px)' }, { transform: 'translateX(9px)' }, { transform: 'translateX(-5px)' }, {}], { duration: 280 })
 }
 
 let online = true
@@ -174,9 +178,14 @@ function renderNote() {
   // Two lines of names still leave room for the line below them.
   const result = (small) => say(winnersText(state), small, winnersText(state).length > 24 ? 'text-[1.9rem] leading-[0.9]' : undefined)
 
-  // One strip, one message: trouble first, then a reply to a tap, then the win, then the number.
-  const message = !online ? t.offline : flash
-  $('note').textContent = message
+  // A tap is answered where the thumb is, so that the number stays in sight. In a tie-break there is only the strip.
+  const covered = Boolean(duel) || me.waiting
+  $('reply').hidden = !flash || covered
+  $('reply').textContent = flash
+
+  // One strip, one message: trouble first, then the win, then the number.
+  const message = !online ? t.offline : covered ? flash : ''
+  $('note').textContent = message || flash
   let html
   if (message) html = say(message)
   else if (duel && (duel.turn >= 0 || verdict)) {
@@ -198,9 +207,9 @@ function renderNote() {
 }
 
 // A cheer across the bottom, clear of the number and the card.
-function cheer(message) {
+function cheer(message, look = 'bg-ink text-i') {
   document.querySelector('.cheer')?.remove()
-  const band = Object.assign(document.createElement('p'), { textContent: message, className: 'cheer poster pointer-events-none absolute -inset-x-3 bottom-9 z-10 -rotate-2 bg-ink pt-6 pb-5 text-center text-6xl text-i' })
+  const band = Object.assign(document.createElement('p'), { textContent: message, className: `cheer poster pointer-events-none absolute -inset-x-3 bottom-9 z-10 -rotate-2 border-y-4 border-ink pt-6 pb-5 text-center text-6xl ${look}` })
   $('game').append(band)
   navigator.vibrate?.([40, 60, 40])
   if (still.matches) return setTimeout(() => band.remove(), 1600)
@@ -214,15 +223,49 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 // A finished line lights up cell by cell, in the direction it runs.
 function lightUp(cells) {
   if (still.matches) return
-  cells.forEach((i, k) => {
-    const el = $('card').children[i]
-    el.animate([{}, { transform: 'scale(1.28)', zIndex: 10, offset: 0.4 }, {}], { delay: k * 90, duration: 420, easing: 'ease-out' })
-    const box = el.getBoundingClientRect()
-    const ring = Object.assign(document.createElement('i'), { className: 'pointer-events-none fixed z-10 rounded-full border-4 border-ink' })
-    Object.assign(ring.style, { left: `${box.left + box.width / 2 - 40}px`, top: `${box.top + box.height / 2 - 40}px`, width: '80px', height: '80px' })
-    document.body.append(ring)
-    ring.animate([{ transform: 'scale(0.4)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 520, delay: k * 90, easing: 'ease-out', fill: 'both' }).onfinish = () => ring.remove()
-  })
+  cells.forEach((i, k) => hit($('card').children[i], k * 90))
+}
+function hit(el, delay = 0) {
+  if (still.matches) return
+  el.animate([{}, { transform: 'scale(1.28)', zIndex: 10, offset: 0.4 }, {}], { delay, duration: 420, easing: 'ease-out' })
+  const box = el.getBoundingClientRect()
+  const ring = Object.assign(document.createElement('i'), { className: 'pointer-events-none fixed z-10 rounded-full border-4 border-ink' })
+  Object.assign(ring.style, { left: `${box.left + box.width / 2 - 40}px`, top: `${box.top + box.height / 2 - 40}px`, width: '80px', height: '80px' })
+  document.body.append(ring)
+  ring.animate([{ transform: 'scale(0.4)', opacity: 1 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 520, delay, easing: 'ease-out', fill: 'both' }).onfinish = () => ring.remove()
+}
+
+// The phone marks this number itself: its ball falls from the call into its cell.
+const FLIGHT_MS = 460
+function dropIn(n) {
+  const cell = state.me.card.indexOf(n)
+  const from = $('calls').querySelector('[data-n]')
+  if (cell < 0 || !state.me.auto || state.me.waiting) return false
+  const el = $('card').children[cell]
+  if (still.matches || !from) return true
+  const a = from.getBoundingClientRect()
+  const b = el.getBoundingClientRect()
+  const size = Math.min(b.width, b.height) * 0.94
+  const ball = Object.assign(document.createElement('div'), { className: 'pointer-events-none fixed z-20', innerHTML: disc(n) })
+  Object.assign(ball.style, { left: `${b.left + (b.width - size) / 2}px`, top: `${b.top + (b.height - size) / 2}px`, fontSize: `${size}px` })
+  document.body.append(ball)
+  const dx = a.left + a.width / 2 - b.left - b.width / 2
+  const dy = a.top + a.height / 2 - b.top - b.height / 2
+  // Until it lands the cell looks as it did.
+  const plain = Object.assign(document.createElement('span'), { className: 'absolute inset-0 grid place-items-center', textContent: n })
+  for (const part of el.children) part.animate([{ opacity: 0 }, { opacity: 0 }], { duration: FLIGHT_MS })
+  el.append(plain)
+  ball.animate([
+    { transform: `translate(${dx}px, ${dy}px) scale(0.5)`, easing: 'cubic-bezier(.2,.6,.4,1)' },
+    { transform: `translate(${dx * 0.75}px, ${dy * 0.8 - 26}px) scale(1.25)`, offset: 0.35, easing: 'cubic-bezier(.6,0,.9,.6)' },
+    { transform: 'none' },
+  ], { duration: FLIGHT_MS }).onfinish = () => {
+    ball.remove()
+    plain.remove()
+    hit(el)
+    navigator.vibrate?.(30)
+  }
+  return true
 }
 
 // What changed for this card since the last update.
@@ -231,12 +274,21 @@ function react(before) {
   if (before?.me.waiting && !me.waiting) navigator.vibrate?.([80, 60, 80]) // the card is here
   if (me.myTurn && !state.rolling && !before?.me.myTurn) navigator.vibrate?.([80, 60, 80])
   if (!before || paused || before.round !== round || before.pattern !== pattern) return
+  const more = called.length > before.called.length
+  const flying = more && dropIn(called.at(-1)) ? FLIGHT_MS + 120 : 0
   if (me.left === 0 && before.me.left > 0) {
     document.querySelector('.cheer')?.remove() // the BINGO button is what matters now
-    if (me.near) lightUp(me.near.map(([i]) => i))
-    navigator.vibrate?.([80, 50, 160])
-  } else if (me.left === 1 && before.me.left > 1) cheer(t.oneToGo)
-  else if (called.length > before.called.length && me.streak > 1 && me.left > 0) cheer(t.inARow(me.streak))
+    if (me.near) setTimeout(() => lightUp(me.near.map(([i]) => i)), flying)
+    setTimeout(() => navigator.vibrate?.([80, 50, 160]), flying)
+    return
+  }
+  // Not a word before the TV says it.
+  const later = (go) => setTimeout(() => state.round === round && state.called.length === called.length && !state.paused && go(), more ? 1100 : 0)
+  if (me.left === 1 && before.me.left > 1) later(() => cheer(t.oneToGo, 'bg-i text-ink'))
+  else if (more && me.streak > 1 && me.left > 0) later(() => {
+    cheer(t.inARow(me.streak))
+    lightUp(called.slice(-me.streak).map((n) => me.card.indexOf(n)))
+  })
 }
 
 async function tap(el, cell) {
@@ -251,6 +303,7 @@ async function tap(el, cell) {
   state.me.marks.push(cell) // show it right away, the server confirms
   navigator.vibrate?.(25)
   render()
+  hit(el)
   try {
     await post('mark', { id, cell })
   } catch {
@@ -289,7 +342,8 @@ function render() {
   renderDuel()
   renderWin()
   $('bingo').dataset.ready = ready
-  $('bingo').className = `poster shrink-0 border-t-2 border-ink py-4 text-6xl ${ready ? 'bg-b' : 'bg-paper'} ${ready || open ? '' : 'text-faint/50'}`
+  $('bingo').firstChild.className = `inline-block ${ready ? 'animate-throb' : ''}`
+  $('bingo').className = `poster w-full border-t-2 border-ink py-4 text-6xl ${ready ? 'animate-alarm bg-b' : 'bg-paper'} ${ready || open ? '' : 'text-faint/50'}`
   $('bingo').disabled = !ready && !open
   renderNote()
 }
