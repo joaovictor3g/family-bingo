@@ -214,7 +214,7 @@ function render() {
 
   if ($('card')._cards !== me.card.join()) {
     $('card')._cards = me.card.join()
-    $('card').innerHTML = me.card.map((n, i) => `<button data-cell="${i}" class="poster relative grid place-items-center border-ink text-[min(19cqw,17cqh)] ${i % 5 ? 'border-l-2' : ''} ${i > 4 ? 'border-t-2' : ''}"></button>`).join('')
+    $('card').innerHTML = me.card.map((_, i) => `<button data-cell="${i}" class="poster relative grid place-items-center border-ink text-[min(19cqw,17cqh)] ${i % 5 ? 'border-l-2' : ''} ${i > 4 ? 'border-t-2' : ''}"></button>`).join('')
   }
   ;[...$('card').children].forEach((el, i) => {
     const marked = me.marks.includes(i)

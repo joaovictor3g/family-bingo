@@ -55,6 +55,7 @@ const kbd = (k) => `<kbd class="hidden min-w-8 shrink-0 border-2 border-current 
 const buzz = { tick: 6, thunk: 35 } // felt in the hand on phones that can
 const sound = Object.fromEntries(['clack', 'tick', 'thunk', 'roll', 'stamp'].map((name) => [name, (amount) => {
   if (buzz[name] && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(buzz[name])
+  // biome-ignore lint/performance/noDynamicNamespaceImportAccess: the names are the five listed above
   if (voice) noise[name](amount)
 }]))
 const cage = createCage($('cage'), {

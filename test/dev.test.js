@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as b from '../game.js'
-import { build, createDev } from '../server/dev.js'
+import { createDev } from '../server/dev.js'
 import { GROUPS, SCENES } from '../server/scenes.js'
 
 test('every scene can be dealt, and its ball does what the scene says', () => {

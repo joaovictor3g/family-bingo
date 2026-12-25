@@ -14,7 +14,8 @@
     "start": "vite build --logLevel error && node server.js",
     "test": "node --test",
     "setup-db": "node --env-file=.env.local scripts/setup-db.js",
-    "prepare": "husky"
+    "prepare": "husky",
+    "lint": "biome lint --error-on-warnings"
   },
   "dependencies": {
     "@fontsource-variable/sofia-sans": "^5.3.1",
@@ -24,6 +25,7 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@tailwindcss/vite": "^4.3.5",
