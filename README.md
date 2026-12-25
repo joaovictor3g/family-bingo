@@ -172,6 +172,10 @@ There is also a version for Vercel with a Neon database in `api/`. It has never 
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add room codes` or `fix: keep the music playing`. `npm install` sets up Git hooks that check both on every commit.
 
+### Releases
+
+After a `feat:` or `fix:` commit reaches `main`, [release-please](https://github.com/googleapis/release-please) opens a pull request with the next version and its notes, and keeps it up to date. Merging that pull request tags the version and publishes the release.
+
 ## Credits
 
 - The music was written for this game and is played with [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) by S. Christian Collins.
