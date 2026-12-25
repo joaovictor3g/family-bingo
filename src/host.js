@@ -296,12 +296,12 @@ function render() {
   setHTML($('qr'), playing ? `<div class="flex items-center gap-3 border-t-2 border-ink p-2">${qr('w-28')}<b class="min-w-0 break-all">${address()}</b></div>` : '')
   $('count').textContent = players.length || ''
 
-  const list = playing ? [...players].sort((a, b) => a.left - b.left || a.name.localeCompare(b.name)) : players
+  const list = playing ? [...players].sort((a, b) => a.waiting - b.waiting || a.left - b.left || a.name.localeCompare(b.name)) : players
   setHTML($('players'), list.map((p) => `
     <li class="flex items-center gap-2 border-b-2 border-ink pl-5 text-xl ${playing && p.left <= 1 ? 'bg-i' : ''}">
       <span class="min-w-0 truncate py-2.5 font-bold ${p.online ? '' : 'text-faint'}">${esc(p.name)}</span>
       ${p.wins && !dueling() ? `<span class="shrink-0 text-base" aria-label="${p.wins} ${t.wins}">★${p.wins}</span>` : ''}
-      <span class="ml-auto flex shrink-0 items-center gap-2 text-base">${!p.online ? t.asleep : playing ? (p.left ? t.toGoShort(p.left) : t.ready) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
+      <span class="ml-auto flex shrink-0 items-center gap-2 text-base">${!p.online ? t.asleep : p.waiting ? t.waits : playing ? (p.left ? t.toGoShort(p.left) : t.ready) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
       <button data-kick="${p.id}" data-name="${esc(p.name)}" aria-label="${t.remove} ${esc(p.name)}" class="shrink-0 self-stretch px-3">✕</button>
     </li>`).join('') || `<li class="px-5 py-3 text-xl">${t.nobody}</li>`)
 }

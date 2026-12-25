@@ -15,7 +15,7 @@ const text = {
   en: {
     yourName: 'Your name', join: 'Get my card', taken: 'Someone is already using that name. Add an initial.', noName: 'Type your name first.',
     offline: 'Reconnecting…', failed: online ? 'No answer from the game. Check your connection.' : 'No answer from the game. Check you are on the same Wi-Fi.', tooMany: 'The game is full.',
-    wait: 'Waiting for the first number', aim: { line: 'Goal: one line', full: 'Goal: full card' },
+    wait: 'Waiting for the first number', nextRound: 'You’re in from the next round', nextRoundWhy: 'This one has already started. Your card shows up here by itself.', waits: 'next round', aim: { line: 'Goal: one line', full: 'Goal: full card' },
     goal: { line: 'Any line!', full: 'Now, the full card!' }, inARow: (n) => `${n} in a row!`, oneToGo: '1 to go!',
     auto: 'Mark numbers for me', notCalled: 'has not been called', toGo: (n) => `Not yet: ${n} to go`,
     youWon: 'You won!', won: (names, how) => `${names} got ${{ row: 'a line across', column: 'a line down', diagonal: 'a diagonal', mixed: 'a line', full: 'the full card' }[how]}`, tie: 'You have it too! Tap BINGO.',
@@ -31,7 +31,7 @@ const text = {
   pt: {
     yourName: 'Seu nome', join: 'Pegar minha cartela', taken: 'Esse nome já está em uso. Coloque uma inicial.', noName: 'Digite seu nome primeiro.',
     offline: 'Reconectando…', failed: online ? 'O jogo não respondeu. Veja sua conexão.' : 'O jogo não respondeu. Veja se está no mesmo Wi-Fi.', tooMany: 'O jogo está cheio.',
-    wait: 'Esperando o primeiro número', aim: { line: 'Vale: uma linha', full: 'Vale: cartela cheia' },
+    wait: 'Esperando o primeiro número', nextRound: 'Você entra na próxima rodada', nextRoundWhy: 'Esta já começou. Sua cartela aparece aqui sozinha.', waits: 'próxima rodada', aim: { line: 'Vale: uma linha', full: 'Vale: cartela cheia' },
     goal: { line: 'Vale uma linha!', full: 'Agora, cartela cheia!' }, inARow: (n) => `${n} seguidos!`, oneToGo: 'Falta 1!',
     auto: 'Marcar os números para mim', notCalled: 'ainda não saiu', toGo: (n) => (n === 1 ? 'Ainda não: falta 1' : `Ainda não: faltam ${n}`),
     youWon: 'Você ganhou!', won: (names, how, many) => `${names} ${many ? 'fecharam' : 'fechou'} ${{ row: 'na horizontal', column: 'na vertical', diagonal: 'na diagonal', mixed: 'uma linha', full: 'a cartela' }[how]}`, tie: 'Você também fez! Toque em BINGO.',

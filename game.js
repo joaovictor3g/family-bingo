@@ -53,6 +53,7 @@ export function nearest(game, player) {
 
 // How many of the latest numbers in a row were on this card.
 export function streak(game, player) {
+  if (player.waiting) return 0
   const miss = game.called.findLastIndex((n) => !player.card.includes(n))
   return game.called.length - 1 - miss
 }
@@ -85,6 +86,8 @@ function duelBall(game) {
   if (best >= 0) entrants.forEach(({ id }, i) => i !== best && game.players[id] && game.players[id].wins--)
 }
 
+// A card dealt after the first number would know what has been called, and joining again and again would find a winner.
+// So whoever comes in late sits out until the next round.
 export function join(game, rawName) {
   const name = String(rawName ?? '').trim().replace(/\s+/g, ' ').slice(0, 18)
   if (!name) return { error: 'empty' }
@@ -93,16 +96,18 @@ export function join(game, rawName) {
   if (taken) return { error: 'taken' }
   const id = randomUUID()
   game.players[id] = { name, card: dealCard(), marks: [FREE], auto: false, wins: 0 }
+  if (game.called.length) game.players[id].waiting = true
   return { id }
 }
 
 function catchUp(game, player) {
+  if (player.waiting) return
   const called = new Set(game.called)
   player.marks = player.card.flatMap((n, i) => (n === 0 || called.has(n) ? [i] : []))
 }
 
 export function mark(game, player, cell) {
-  if (!Number.isInteger(cell) || !game.called.includes(player.card[cell])) return false
+  if (player.waiting || !Number.isInteger(cell) || !game.called.includes(player.card[cell])) return false
   if (!player.marks.includes(cell)) player.marks.push(cell)
   return true
 }
@@ -177,5 +182,6 @@ export function newRound(game) {
   for (const p of Object.values(game.players)) {
     p.card = dealCard()
     p.marks = [FREE]
+    delete p.waiting
   }
 }
