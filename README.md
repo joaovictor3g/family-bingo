@@ -81,7 +81,7 @@ The caller's link has a key in it, so players can't draw numbers. The terminal a
 
 **On the phones**, tap a number to mark it, or let the phone mark for you. The game checks every BINGO, so nobody wins by mistake.
 
-![Three phones: four in a row, one to go, and a finished diagonal](docs/phones.png)
+![Three phones: four in a row, one to go, and a win](docs/phones.png)
 
 ## Rules
 
@@ -182,6 +182,6 @@ After a `feat:` or `fix:` commit reaches `main`, [release-please](https://github
 
 - The music was written for this game and is played with [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) by S. Christian Collins.
 - The voices are made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0).
-- The typeface is [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) (SIL Open Font License).
+- The typefaces are [Lilita One](https://fonts.google.com/specimen/Lilita+One) and [Sofia Sans](https://github.com/lettersoup/Sofia-Sans) (SIL Open Font License).
 
 The code is under the [MIT license](LICENSE).

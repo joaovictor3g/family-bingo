@@ -16,7 +16,7 @@ document.addEventListener('click', () => Promise.resolve(noSleep.enable()).catch
 function showJoin() {
   app.innerHTML = `
     <main class="mx-auto max-w-lg pb-10">
-      <h1 class="poster grid h-[34dvh] grid-cols-5 border-b-2 border-ink text-[min(35vw,30dvh,12rem)]" aria-label="Bingo">${bigLetters}</h1>
+      <h1 class="poster grid h-[34dvh] grid-cols-5 border-b-2 border-ink text-[min(29vw,30dvh,10rem)]" aria-label="Bingo">${bigLetters}</h1>
       <form id="form" class="px-5 pt-8" novalidate>
         <label for="name" class="text-xl font-bold">${t.yourName}</label>
         <input id="name" maxlength="18" autocomplete="given-name" autocapitalize="words" enterkeyhint="go"
@@ -190,12 +190,12 @@ function renderNote() {
   if (message) html = say(message)
   else if (duel && (duel.turn >= 0 || verdict)) {
     const big = state.rolling ? t.rolling : verdict ? `${LETTERS[column(last)]} ${last}` : me.myTurn ? t.myTurn : t.duel
-    html = say(big, '', 'text-[5.4rem] whitespace-nowrap')
+    html = say(big, '', 'text-[min(5rem,17vw)] whitespace-nowrap')
   } else if (duel && !me.won) html = say(t.untied(duel.entrants[duel.best].name))
   else if (paused && me.left === 0 && !me.claimed) html = say(t.tie)
   else if (tied()) html = me.claimed ? say(t.tiedShort, t.highest, 'text-[4rem] whitespace-nowrap') : result(t.tied)
   else if (paused) html = me.won ? say(t.youWon) : result(me.waiting ? '' : t.missed(me.left))
-  else if (state.rolling) html = say(t.rolling, '', 'text-[5.4rem]')
+  else if (state.rolling) html = say(t.rolling, '', 'text-[min(5rem,17vw)] whitespace-nowrap')
   else if (!last) html = say(t.wait)
   else html = `${goal}
     <div class="flex items-end justify-between px-4 pt-2">
@@ -320,7 +320,7 @@ function render() {
 
   if ($('card')._cards !== me.card.join()) {
     $('card')._cards = me.card.join()
-    $('card').innerHTML = me.card.map((_, i) => `<button data-cell="${i}" class="poster relative grid place-items-center border-ink text-[min(19cqw,17cqh)] ${i % 5 ? 'border-l-2' : ''} ${i > 4 ? 'border-t-2' : ''}"></button>`).join('')
+    $('card').innerHTML = me.card.map((_, i) => `<button data-cell="${i}" class="poster relative grid place-items-center border-ink text-[min(17.4cqw,17cqh)] ${i % 5 ? 'border-l-2' : ''} ${i > 4 ? 'border-t-2' : ''}"></button>`).join('')
   }
   ;[...$('card').children].forEach((el, i) => {
     const marked = me.marks.includes(i)

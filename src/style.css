@@ -1,12 +1,23 @@
 @import "tailwindcss";
-@import "@fontsource/sofia-sans-extra-condensed/latin-900.css";
 @import "@fontsource-variable/sofia-sans/wght.css";
+
+/* The size and height are set so that two digits fit a fifth of a phone and capitals sit in the middle of their line. */
+@font-face {
+  font-family: "Lilita One";
+  src: url("@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2") format("woff2");
+  font-weight: 900; /* its only weight; saying so stops browsers from thickening it */
+  font-display: swap;
+  size-adjust: 85.2%;
+  ascent-override: 102.2%;
+  descent-override: 38.6%;
+  line-gap-override: 0%;
+}
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* A printed card and a street poster: flat ink, hard rules, no depth. */
 @theme {
-  --font-poster: "Sofia Sans Extra Condensed", Impact, sans-serif;
+  --font-poster: "Lilita One", Impact, sans-serif;
   --font-sans: "Sofia Sans Variable", system-ui, sans-serif;
 
   --color-ink: #1b1614;
