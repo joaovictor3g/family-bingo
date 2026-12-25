@@ -34,6 +34,29 @@
   --animate-land: land 0.16s ease-in backwards;
   --animate-leave: leave 1ms 0.1s forwards;
 
+  --animate-hot: hot 0.9s ease-in-out infinite;
+  --animate-badge: badge 0.35s ease-out;
+  --animate-parade: parade 1.2s linear infinite;
+  --animate-alarm: alarm 0.9s step-end infinite;
+  --animate-throb: throb 0.9s ease-out infinite;
+
+  @keyframes hot {
+    50% { transform: scale(1.22); }
+  }
+  @keyframes badge {
+    from { transform: scale(0) rotate(-30deg); }
+    60% { transform: scale(1.4) rotate(6deg); }
+  }
+  @keyframes parade {
+    to { background-position: 100% 0; }
+  }
+  @keyframes alarm {
+    50% { background-color: var(--color-i); }
+  }
+  @keyframes throb {
+    20% { transform: scale(1.16) rotate(-2deg); }
+    45% { transform: none; }
+  }
   @keyframes turn {
     from { transform: translate(-50%, -50%); }
     to { transform: translate(-50%, -50%) rotate(1turn); }
@@ -70,6 +93,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   button { @apply cursor-pointer touch-manipulation select-none disabled:cursor-default; }
+  button:not(:disabled, #lever):active { translate: 0 3px; }
   :focus-visible { outline: 4px solid var(--color-ink); outline-offset: -8px; }
   .bg-ink:focus-visible { outline-color: var(--color-paper); }
 }

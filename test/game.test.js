@@ -182,3 +182,14 @@ test('joining after the first number means waiting for the next round', () => {
   g.called.push(late.card[0])
   assert.equal(b.mark(g, late, 0), true)
 })
+
+test('whoever needs one more needs a number that is still in the cage', () => {
+  const { g: game, ps: [player] } = setup()
+  // The middle row lacks one cell, and so does the falling diagonal.
+  player.marks = [12, 10, 11, 13, 0, 6, 18]
+  assert.deepEqual(b.needs(game, player).sort(), [player.card[14], player.card[24]].sort())
+  game.called = [player.card[14]] // called, but not marked by hand yet
+  assert.deepEqual(b.needs(game, player), [player.card[24]])
+  player.marks = [12, 10]
+  assert.deepEqual(b.needs(game, player), [])
+})

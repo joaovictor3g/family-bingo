@@ -23,7 +23,7 @@ const text = {
     and: ' and ', scan: 'Scan it to get your card', sameWifi: online ? 'Wi-Fi or mobile data, both work. No camera? Type' : 'Phones must be on this Wi-Fi. No camera? Type',
     players: 'Players', nobody: 'Nobody yet', start: 'Call the first number', draw: 'Next number',
     firstTo: 'Win with', startWith: { line: 'A line any way, then full card', full: 'Full card only' }, called: (n) => `${n} of 75`,
-    toGoShort: (n) => `${n} to go`, ready: 'bingo!', playOn: { line: 'Keep going for full card' }, newRound: 'New round',
+    toGoShort: (n) => `${n} to go`, needsShort: (n) => `needs ${n}`, ready: 'bingo!', playOn: { line: 'Keep going for full card' }, newRound: 'New round',
     sureNew: 'Start over with new cards for everyone?', sureKick: (n) => `Remove ${n} from the game?`, remove: 'Remove', allOut: 'All 75 numbers are out.',
     sound: 'Sound', music: 'Music', wakeSound: 'Click anywhere to turn the music on.', rolling: 'Rolling…', lever: 'Pull the lever', keys: 'Shortcuts', close: 'Close',
     keyDraw: 'Pull the lever, or break a tie', keyRepeat: 'Say the number again', keyPlayOn: 'Keep going after a win', keyNew: 'New round', keyPattern: 'Before starting: line first, or full card only', keySound: 'Sound on or off', keyMusic: 'Music on or off', keyFull: 'Full screen', keyHelp: 'This list', keySpace: 'Space', badKey: 'This link is not the caller’s link. Ask whoever set up the game for it.', round: 'Round', wins: 'wins', asleep: 'phone asleep',
@@ -39,7 +39,7 @@ const text = {
     and: ' e ', scan: 'Leia o código e pegue sua cartela', sameWifi: online ? 'Funciona no Wi-Fi ou nos dados móveis. Sem câmera? Digite' : 'O celular precisa estar neste Wi-Fi. Sem câmera? Digite',
     players: 'Jogadores', nobody: 'Ninguém ainda', start: 'Sortear o primeiro número', draw: 'Próximo número',
     firstTo: 'Ganha com', startWith: { line: 'Linha em qualquer direção, depois cartela cheia', full: 'Só cartela cheia' }, called: (n) => `${n} de 75`,
-    toGoShort: (n) => (n === 1 ? 'falta 1' : `faltam ${n}`), ready: 'bingo!', playOn: { line: 'Continuar até a cartela cheia' }, newRound: 'Nova rodada',
+    toGoShort: (n) => (n === 1 ? 'falta 1' : `faltam ${n}`), needsShort: (n) => `falta o ${n}`, ready: 'bingo!', playOn: { line: 'Continuar até a cartela cheia' }, newRound: 'Nova rodada',
     sureNew: 'Começar de novo com cartelas novas para todos?', sureKick: (n) => `Tirar ${n} do jogo?`, remove: 'Tirar', allOut: 'Todos os 75 números já saíram.',
     sound: 'Som', music: 'Música', wakeSound: 'Clique na tela para ligar a música.', rolling: 'Girando…', lever: 'Puxar a alavanca', keys: 'Atalhos', close: 'Fechar',
     keyDraw: 'Puxar a alavanca, ou desempatar', keyRepeat: 'Repetir o número', keyPlayOn: 'Continuar depois de uma vitória', keyNew: 'Nova rodada', keyPattern: 'Antes de começar: linha primeiro, ou só cartela cheia', keySound: 'Ligar ou desligar o som', keyMusic: 'Ligar ou desligar a música', keyFull: 'Tela cheia', keyHelp: 'Esta lista', keySpace: 'Espaço', badKey: 'Este não é o link de quem sorteia. Peça o link certo a quem preparou o jogo.', round: 'Rodada', wins: 'vitórias', asleep: 'celular bloqueado',
@@ -151,6 +151,9 @@ export const winnersText = (state) => Object.values(winnersParts(state)).join(' 
 // Family bingo is marked with whatever is in the kitchen. Here, black beans.
 const TURNS = [-9, 12, 172, -16, 187, 5, 166, -12, 15, 193]
 export const bean = (i) => `<svg viewBox="0 10 100 80" class="absolute inset-0 m-auto h-[92%] w-[92%]" style="rotate:${TURNS[(i * 7) % 10]}deg" aria-hidden="true"><path class="fill-ink" d="M1 48C1 24 21 11 50 11s49 13 49 37c0 25-14 42-31 41-10-1-10-8-18-8s-8 7-18 8C15 90 1 73 1 48Z"/><ellipse class="fill-paper" cx="50" cy="77" rx="7" ry="2.2"/></svg>`
+
+// A ball seen from the front, 1em across.
+export const disc = (n, look = '') => `<span class="poster grid size-[1em] shrink-0 place-items-center rounded-full border-[max(2px,0.04em)] border-ink text-ink ${COLORS[column(n)]} ${look}"><span class="pt-[0.12em] text-[0.62em]">${n}</span></span>`
 
 export const bigLetters = LETTERS.map((l, i) => `<span aria-hidden="true" class="grid place-items-center ${COLORS[i]}">${l}</span>`).join('')
 
