@@ -116,7 +116,7 @@ export function createApp({ store, joinUrl, pollMs = 0, streamMs = 0, dev = null
     polling = false
   }
 
-  setInterval(() => streams.forEach((s) => s.res.write(': ping\n\n')), 15000).unref()
+  setInterval(() => streams.forEach((s) => s.res.write('event: ping\ndata: 1\n\n')), 15000).unref()
 
   // Answers `route` ('/events', '/qr.svg' or '/api/<action>'); false when it is something else.
   return async function handle(req, res, route, query) {

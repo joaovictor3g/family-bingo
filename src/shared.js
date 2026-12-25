@@ -83,19 +83,33 @@ export async function post(action, body) {
 }
 
 // Live updates. Reopens when a locked phone wakes up, since iOS drops the connection silently.
+// A connection can also hang without an error, say while the server restarts. The server speaks every 15 seconds, so silence means trouble.
+const ANSWER_MS = 12_000
+const SILENCE_MS = 40_000
 export function listen(query, onState, onStatus) {
-  let source, retry
+  let source, retry, watch
+  const expect = (ms) => {
+    clearTimeout(watch)
+    watch = setTimeout(() => {
+      onStatus(false)
+      open()
+    }, ms)
+  }
   const open = () => {
     clearTimeout(retry)
+    expect(ANSWER_MS)
     source?.close()
     source = new EventSource(`/events?${query}`)
+    source.addEventListener('ping', () => expect(SILENCE_MS))
     source.onmessage = (e) => {
+      expect(SILENCE_MS)
       onStatus(true)
       onState(JSON.parse(e.data))
     }
     source.addEventListener('again', open) // the server ends long connections; carry on in a new one
     source.onerror = () => {
       onStatus(false)
+      clearTimeout(watch)
       clearTimeout(retry)
       retry = setTimeout(open, 2000)
     }
@@ -105,6 +119,7 @@ export function listen(query, onState, onStatus) {
   window.addEventListener('pageshow', (e) => e.persisted && open())
   open()
   return () => {
+    clearTimeout(watch)
     clearTimeout(retry)
     source.close()
     document.removeEventListener('visibilitychange', wake)
