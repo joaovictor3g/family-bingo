@@ -166,9 +166,11 @@ Run the tests with `npm test`. To change the music or the voice, edit `scripts/a
 
 There is also a version for Vercel with a Neon database in `api/`. It has never been deployed, so treat it as a starting point.
 
-### Commits
+### Lint and commits
 
-Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add room codes` or `fix: keep the music playing`. `npm install` sets up a Git hook that checks them with commitlint.
+`npm run lint` checks the code with [Biome](https://biomejs.dev). It only lints: the code is laid out by hand, so its formatter is off.
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add room codes` or `fix: keep the music playing`. `npm install` sets up Git hooks that check both on every commit.
 
 ## Credits
 

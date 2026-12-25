@@ -1,0 +1,13 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!src/audio"] },
+  "formatter": { "enabled": false },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": {
+    "rules": {
+      "suspicious": { "useIterableCallbackReturn": "off", "noAssignInExpressions": "off" },
+      "complexity": { "noCommaOperator": "off", "noImportantStyles": "off" }
+    }
+  }
+}
