@@ -13,7 +13,8 @@
     "dev": "vite build --mode dev --logLevel error && node server.js --dev",
     "start": "vite build --logLevel error && node server.js",
     "test": "node --test",
-    "setup-db": "node --env-file=.env.local scripts/setup-db.js"
+    "setup-db": "node --env-file=.env.local scripts/setup-db.js",
+    "prepare": "husky"
   },
   "dependencies": {
     "@fontsource-variable/sofia-sans": "^5.3.1",
@@ -23,7 +24,10 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@tailwindcss/vite": "^4.3.5",
+    "husky": "^9.1.7",
     "tailwindcss": "^4.3.5",
     "three": "^0.188.0",
     "vite": "^8.4.6"
