@@ -19,7 +19,7 @@ const text = {
     goal: { line: 'Any line!', full: 'Now, the full card!' }, inARow: (n) => `${n} in a row!`, oneToGo: '1 to go!',
     auto: 'Mark numbers for me', notCalled: 'has not been called', toGo: (n) => `Not yet: ${n} to go`,
     youWon: 'You won!', won: (names, how) => `${names} got ${{ row: 'a line across', column: 'a line down', diagonal: 'a diagonal', mixed: 'a line', full: 'the full card' }[how]}`, tie: 'You have it too! Tap BINGO.',
-    tied: 'It’s a tie! The highest ball decides.', duel: 'Tie-break!', highest: 'Highest ball wins', untie: 'Break the tie', drawFor: (n) => `Draw ${n}’s ball`, turnOf: (n) => `${n}’s turn`, myTurn: 'Your turn!', pullMine: 'Draw my ball', meToo: 'I have it too!', tooLate: 'The tie has already been broken.', untied: (n) => `${n} won the tie-break`,
+    tied: 'It’s a tie! The highest ball decides.', tiedShort: 'It’s a tie!', tieWin: (ball) => `In the tie-break, with ${ball}`, after: (n) => `After ${n} numbers`, way: { row: 'A line across', column: 'A line down', diagonal: 'A diagonal', full: 'The full card' }, missed: (n) => `You had ${n} to go`, duel: 'Tie-break!', highest: 'Highest ball wins', untie: 'Break the tie', drawFor: (n) => `Draw ${n}’s ball`, turnOf: (n) => `${n}’s turn`, myTurn: 'Your turn!', pullMine: 'Draw my ball', meToo: 'I have it too!', tooLate: 'The tie has already been broken.', untied: (n) => `${n} won the tie-break`,
     and: ' and ', scan: 'Scan it to get your card', sameWifi: online ? 'Wi-Fi or mobile data, both work. No camera? Type' : 'Phones must be on this Wi-Fi. No camera? Type',
     players: 'Players', nobody: 'Nobody yet', start: 'Call the first number', draw: 'Next number',
     firstTo: 'Win with', startWith: { line: 'A line any way, then full card', full: 'Full card only' }, called: (n) => `${n} of 75`,
@@ -35,7 +35,7 @@ const text = {
     goal: { line: 'Vale uma linha!', full: 'Agora, cartela cheia!' }, inARow: (n) => `${n} seguidos!`, oneToGo: 'Falta 1!',
     auto: 'Marcar os números para mim', notCalled: 'ainda não saiu', toGo: (n) => (n === 1 ? 'Ainda não: falta 1' : `Ainda não: faltam ${n}`),
     youWon: 'Você ganhou!', won: (names, how, many) => `${names} ${many ? 'fecharam' : 'fechou'} ${{ row: 'na horizontal', column: 'na vertical', diagonal: 'na diagonal', mixed: 'uma linha', full: 'a cartela' }[how]}`, tie: 'Você também fez! Toque em BINGO.',
-    tied: 'Empate! A maior bola decide.', duel: 'Desempate!', highest: 'A maior bola ganha', untie: 'Desempatar', drawFor: (n) => `Tirar a bola de ${n}`, turnOf: (n) => `Vez de ${n}`, myTurn: 'Sua vez!', pullMine: 'Tirar minha bola', meToo: 'Eu também fiz!', tooLate: 'O desempate já acabou.', untied: (n) => `${n} venceu o desempate`,
+    tied: 'Empate! A maior bola decide.', tiedShort: 'Empate!', tieWin: (ball) => `No desempate, com ${ball}`, after: (n) => `Com ${n} números sorteados`, way: { row: 'Na horizontal', column: 'Na vertical', diagonal: 'Na diagonal', full: 'Cartela cheia' }, missed: (n) => (n === 1 ? 'Para você faltava 1' : `Para você faltavam ${n}`), duel: 'Desempate!', highest: 'A maior bola ganha', untie: 'Desempatar', drawFor: (n) => `Tirar a bola de ${n}`, turnOf: (n) => `Vez de ${n}`, myTurn: 'Sua vez!', pullMine: 'Tirar minha bola', meToo: 'Eu também fiz!', tooLate: 'O desempate já acabou.', untied: (n) => `${n} venceu o desempate`,
     and: ' e ', scan: 'Leia o código e pegue sua cartela', sameWifi: online ? 'Funciona no Wi-Fi ou nos dados móveis. Sem câmera? Digite' : 'O celular precisa estar neste Wi-Fi. Sem câmera? Digite',
     players: 'Jogadores', nobody: 'Ninguém ainda', start: 'Sortear o primeiro número', draw: 'Próximo número',
     firstTo: 'Ganha com', startWith: { line: 'Linha em qualquer direção, depois cartela cheia', full: 'Só cartela cheia' }, called: (n) => `${n} de 75`,
@@ -138,14 +138,15 @@ export const oneMore = (before, now) => Boolean(before) && !now.gone && now.roun
 // Which way a line runs: across, down or diagonally.
 export const direction = (cells) => ({ 1: 'row', 5: 'column' })[cells[1] - cells[0]] ?? 'diagonal'
 
-export function winnersText(state) {
+export function winnersParts(state) {
   const winners = currentWinners(state)
   const names = winners.map((w) => w.name)
   const ways = new Set(winners.map((w) => direction(w.cells)))
   const how = state.pattern === 'full' ? 'full' : ways.size > 1 ? 'mixed' : [...ways][0]
   const list = names.length > 1 ? names.slice(0, -1).join(', ') + t.and + names.at(-1) : names[0]
-  return t.won(list, how, names.length > 1)
+  return { names: list, how: t.won('', how, names.length > 1).trim() }
 }
+export const winnersText = (state) => Object.values(winnersParts(state)).join(' ')
 
 // Family bingo is marked with whatever is in the kitchen. Here, black beans.
 const TURNS = [-9, 12, 172, -16, 187, 5, 166, -12, 15, 193]

@@ -1,5 +1,6 @@
 import NoSleep from 'nosleep.js'
-import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, VERDICT_MS, balls, leader, setHTML, store, t, winnersText, withReveal } from './shared.js'
+import { $, COLORS, LETTERS, bean, bigLetters, column, esc, langButton, listen, post, version, REVEAL_MS, VERDICT_MS, balls, leader, setHTML, store, t, winnersText, withReveal, currentWinners, direction } from './shared.js'
+import { SLAM_MS, backdrop, beat, burst, calm, clearCurtain, curtain, drizzle, fill, hop, stamp, winningCells } from './win.js'
 
 const app = $('app')
 const borrowed = new URLSearchParams(location.search).get('as') // dev mode shows several players in one browser
@@ -52,7 +53,7 @@ function showGame() {
         <div id="card" class="grid h-full grid-cols-5 grid-rows-5"></div>
       </div>
       <button id="bingo" class="poster shrink-0 border-t-2 border-ink py-4 text-6xl">BINGO!</button>
-      <div class="flex shrink-0 items-center justify-between gap-3 bg-ink px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-paper">
+      <div class="flex shrink-0 items-center justify-between gap-3 bg-ink px-4 text-[min(1rem,4.3vw)] whitespace-nowrap pb-[max(0.25rem,env(safe-area-inset-bottom))] text-paper">
         <label class="flex items-center gap-2 py-2.5">
           <input id="auto" type="checkbox" class="size-5 accent-i" />${t.auto}
         </label>
@@ -63,6 +64,7 @@ function showGame() {
         <p class="pt-4 text-xl font-bold">${t.nextRoundWhy}</p>
       </section>
       <section id="duel" class="absolute inset-x-0 top-32 bottom-11 z-20 flex flex-col border-t-2 border-ink bg-paper" hidden></section>
+      <section id="win" class="absolute inset-x-0 top-0 bottom-11 z-30" hidden></section>
     </main>
     <p id="note" role="status" class="sr-only"></p>`
 
@@ -106,6 +108,52 @@ function renderDuel() {
       : next && !rolling ? `<p class="poster truncate border-t-2 border-ink px-4 pt-7 pb-6 text-center text-5xl">${esc(t.turnOf(next.name))}</p>` : ''}`)
 }
 
+// The tie is still open: nobody has won yet, whatever the phone thought a second ago.
+const tied = () => state.paused && !state.duel && currentWinners(state).length > 1
+const champion = () => state.paused && state.me.won && !tied() && !(state.duel && (state.duel.turn >= 0 || verdict))
+
+// The winner's phone says so from edge to edge, to be held up for the whole room.
+function renderWin() {
+  const { me, pattern, called, duel } = state
+  const won = champion()
+  $('win').hidden = !won
+  if (!won) return setHTML($('win'), '')
+  const n = duel ? duel.entrants[duel.best].n : called.at(-1)
+  const cells = pattern === 'full' ? me.card.map((_, i) => i) : me.near.map(([i]) => i)
+  const title = fill(t.youWon, '92cqw', '32cqh', 1.4)
+  setHTML($('win'), `
+    <div class="@container-size relative isolate flex h-full flex-col justify-between gap-4 overflow-hidden px-4 pt-3 pb-5 ${COLORS[column(n)]}">
+      ${backdrop(pattern)}
+      <p class="truncate text-base font-bold">${esc(me.name)}</p>
+      <div id="winner" class="origin-left">
+        <p class="poster leading-[0.86]" style="font-size:${title.size}">${title.lines.map((l) => `<span class="block whitespace-nowrap">${esc(l)}</span>`).join('')}</p>
+        <p class="pt-3 text-[min(1.5rem,6.2cqw)] leading-tight font-bold">${duel ? t.tieWin(`${LETTERS[column(n)]} ${n}`) : `${t.way[pattern === 'full' ? 'full' : direction(cells)]}<br>${t.after(called.length)}`}</p>
+      </div>
+      <div class="@container-size grid min-h-0 flex-1 place-items-center">
+        <div class="@container w-[min(100cqw,100cqh)] border-2 border-ink bg-paper"><div class="grid grid-cols-5">${winningCells({ card: me.card, marks: me.marks, cells, pattern })}</div></div>
+      </div>
+    </div>`)
+}
+
+// Every phone in the room gets the letters at the same time as the TV.
+function celebrate() {
+  const { me, duel, pattern } = state
+  // Somebody with the same number has a button to tap, and no time to lose.
+  if (!duel && me.left === 0 && !me.claimed) return
+  const open = duel ? 0 : curtain($('game'))
+  if (!champion()) return
+  setTimeout(() => navigator.vibrate?.([80, 50, 80, 50, 240]), duel ? 0 : SLAM_MS)
+  if (calm()) return
+  const room = $('win').firstElementChild
+  const last = open + (pattern === 'full' ? 24 : 4) * beat({ pattern })
+  room.style.setProperty('--open', `${open}ms`)
+  if (open) for (const el of room.children) el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: open - 200 })
+  stamp($('winner'), last + 120)
+  hop(room, last + 900)
+  burst(room, { delay: last + 150, count: 70 })
+  drizzle(room, last + 2500, 12)
+}
+
 let noteTimer
 let flash = ''
 function note(message) {
@@ -123,6 +171,9 @@ function renderNote() {
   const goal = `<p class="flex justify-between gap-3 px-4 pt-2 text-base font-bold"><span class="truncate">${esc(me.name)}</span><span class="shrink-0">${t.aim[state.pattern]}</span></p>`
   const say = (big, small = '', size = 'text-[2.6rem] leading-[0.9]') => `${goal}<div class="px-4 pt-3"><p class="poster ${size} text-balance">${esc(big)}</p><p class="pt-1 text-base leading-tight font-bold">${small}</p></div>`
 
+  // Two lines of names still leave room for the line below them.
+  const result = (small) => say(winnersText(state), small, winnersText(state).length > 24 ? 'text-[1.9rem] leading-[0.9]' : undefined)
+
   // One strip, one message: trouble first, then a reply to a tap, then the win, then the number.
   const message = !online ? t.offline : flash
   $('note').textContent = message
@@ -132,7 +183,9 @@ function renderNote() {
     const big = state.rolling ? t.rolling : verdict ? `${LETTERS[column(last)]} ${last}` : me.myTurn ? t.myTurn : t.duel
     html = say(big, '', 'text-[5.4rem] whitespace-nowrap')
   } else if (duel && !me.won) html = say(t.untied(duel.entrants[duel.best].name))
-  else if (paused) html = me.won ? say(t.youWon, '', 'text-[min(5.4rem,18.5vw)] whitespace-nowrap') : say(me.left === 0 ? t.tie : winnersText(state))
+  else if (paused && me.left === 0 && !me.claimed) html = say(t.tie)
+  else if (tied()) html = me.claimed ? say(t.tiedShort, t.highest, 'text-[4rem] whitespace-nowrap') : result(t.tied)
+  else if (paused) html = me.won ? say(t.youWon) : result(me.waiting ? '' : t.missed(me.left))
   else if (state.rolling) html = say(t.rolling, '', 'text-[5.4rem]')
   else if (!last) html = say(t.wait)
   else html = `${goal}
@@ -230,11 +283,14 @@ function render() {
       : `<span>${n}</span>`)
   })
 
-  const ready = me.left === 0 && !me.won
-  $('game').dataset.won = me.won && state.paused
+  const ready = me.left === 0 && !me.claimed
+  const open = state.called.length > 0 && !state.paused // there is something to call
+  $('game').dataset.won = champion()
   renderDuel()
+  renderWin()
   $('bingo').dataset.ready = ready
-  $('bingo').className = `poster shrink-0 border-t-2 border-ink py-4 text-6xl ${ready ? 'bg-b' : 'bg-paper'}`
+  $('bingo').className = `poster shrink-0 border-t-2 border-ink py-4 text-6xl ${ready ? 'bg-b' : 'bg-paper'} ${ready || open ? '' : 'text-faint/50'}`
+  $('bingo').disabled = !ready && !open
   renderNote()
 }
 
@@ -257,11 +313,13 @@ function start() {
       setTimeout(() => {
         verdict = false
         render()
-        if (state.duel && state.me.won) navigator.vibrate?.([80, 50, 160])
+        if (state.duel) celebrate()
       }, VERDICT_MS)
     }
     state = next
+    if (before && !next.paused) clearCurtain($('game'))
     render()
+    if (before && next.paused && !before.paused) celebrate()
     react(before)
   }), (ok) => {
     online = ok

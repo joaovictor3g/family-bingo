@@ -1,6 +1,7 @@
-import { $, COLORS, LETTERS, VERDICT_MS, balls, bean, bigLetters, column, currentWinners, direction, esc, langButton, leader, listen, oneMore, post, setHTML, store, t, version, winnersText, withReveal } from './shared.js'
+import { $, COLORS, LETTERS, VERDICT_MS, balls, bigLetters, column, currentWinners, direction, esc, langButton, leader, listen, oneMore, post, setHTML, store, t, version, winnersParts, withReveal } from './shared.js'
 import { createCage } from './cage.js'
 import { goalIcon, lineIcon, list, quiet, setTension, shout, stageLayers } from './moments.js'
+import { OPEN_MS, SLAM_MS, backdrop, beat, burst, calm, clearCurtain, curtain, drizzle, fill, hop, stamp, winningCells } from './win.js'
 import * as track from './soundtrack.js'
 import * as noise from './sound.js'
 
@@ -14,12 +15,12 @@ let music = (store.get('music') ?? (big.matches ? 'on' : 'off')) === 'on'
 const speaks = () => (big.matches ? mine || !document.hidden : mine && state.screens < 2)
 
 const primary = 'bg-ink px-8 py-5 text-3xl font-bold text-paper disabled:opacity-35'
-const secondary = 'border-2 border-ink px-6 py-4 text-xl font-bold'
+const secondary = 'border-2 border-ink bg-paper px-6 py-4 text-xl font-bold'
 
 $('app').innerHTML = `
   <p id="status" role="status" class="inset-x-0 top-0 z-20 lg:absolute bg-ink px-6 py-3 text-xl font-bold text-paper empty:hidden"></p>
-  <main id="main" class="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_19rem]" hidden>
-    <div id="stage" class="flex min-w-0 flex-col lg:h-dvh">
+  <main id="main" class="lg:grid lg:h-dvh lg:grid-cols-[minmax(0,1fr)_var(--side)]" style="--side:clamp(19rem,19vw,40rem)" hidden>
+    <div id="stage" class="relative flex min-w-0 flex-col lg:h-dvh">
       <section id="cageview" class="relative h-[80dvh] min-h-0 overflow-hidden lg:h-auto lg:flex-1" hidden>
         <div id="flood" class="absolute inset-0" hidden></div>
         ${stageLayers}
@@ -144,10 +145,10 @@ function lobby() {
   return `
     <h1 class="poster grid h-[27vh] shrink-0 grid-cols-5 border-b-2 border-ink text-[min(36vw,30vh)]" aria-label="Bingo">${bigLetters}</h1>
     <div class="flex flex-1 flex-wrap items-center gap-x-10 gap-y-4 p-5 lg:flex-nowrap lg:px-8">
-      ${qr('w-[min(39vh,100%)] shrink-0')}
+      ${qr('w-[min(39vh,100%)] lg:w-[44vh] shrink-0')}
       <div class="min-w-0">
-        <p class="poster text-[min(5.5rem,14vw)] leading-[0.86] text-balance">${t.scan}</p>
-        <p class="mt-4 text-xl">${t.sameWifi} <b>${address()}</b></p>
+        <p class="poster text-[min(5.5rem,14vw)] leading-[0.86] text-balance lg:text-[min(13vh,6.6vw)]">${t.scan}</p>
+        <p class="mt-4 text-xl lg:text-[min(3vh,1.7vw)] lg:leading-snug">${t.sameWifi} <b>${address()}</b></p>
       </div>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-5 border-t-2 border-ink p-5 lg:px-8 lg:py-4">
@@ -162,34 +163,32 @@ function lobby() {
     </div>`
 }
 
-// The winning beans land one after another; `beat` is the time between two of them.
-const beat = (w) => (w.pattern === 'line' ? 150 : 45)
-function mark(w, n, i) {
-  const bare = `${bean(i)}<span class="relative text-[0.76em] text-paper">${n || ''}</span>`
-  if (!w.marks.includes(i)) return n
-  const turn = w.cells.includes(i) ? w.cells.indexOf(i) : -1
-  if (turn < 0) return bare
-  const wait = `style="animation-delay:${turn * beat(w)}ms"`
-  return `<span class="animate-leave motion-reduce:hidden" ${wait}>${n || ''}</span><span class="absolute inset-0 grid animate-land place-items-center" ${wait}>${bare}</span>`
-}
-
 // The winner's real card, so the whole room can check it.
 const winnerCard = (w, _, all) => `
-  <div class="@container ${all.length > 1 ? 'w-[42vw] lg:w-[min(30vh,16vw)]' : 'w-[min(46vh,82vw)] lg:w-[min(46vh,27vw)]'} shrink-0 border-2 border-ink bg-paper">
-    <div class="grid grid-cols-5">
-      ${w.card.map((n, i) => `
-        <div ${w.pattern === 'line' && w.cells.includes(i) ? 'data-won' : ''} class="poster relative grid aspect-square place-items-center border-ink text-[14cqw] ${i % 5 ? 'border-l-2' : ''} ${i > 4 ? 'border-t-2' : ''} ${w.pattern !== 'full' && w.cells.includes(i) ? 'bg-i' : ''}">
-          ${mark(w, n, i)}
-        </div>`).join('')}
-    </div>
+  <div class="@container ${all.length > 1 ? 'w-[42vw] lg:w-[min(46vh,17vw)]' : 'w-[min(46vh,82vw)] lg:w-[min(64vh,31vw)]'} shrink-0 border-2 border-ink bg-paper">
+    <div class="grid grid-cols-5">${winningCells(w)}</div>
   </div>`
+
+// Who won, as big as it goes next to what is on the right, `beside` wide.
+function headline(names, how, beside, note = '') {
+  const tv = fill(names, `(100vw - var(--side) - ${beside} - 8rem)`, '48vh', 1.9)
+  const phone = fill(names, '(100vw - 2.5rem)', '40vh', 1.1)
+  const lines = (el, show) => `<span class="${show}" style="font-size:${el.size}">${el.lines.map((l) => `<span class="block whitespace-nowrap">${esc(l)}</span>`).join('')}</span>`
+  return `
+    <p id="winner" class="origin-left"><span class="sr-only">${esc(names)} ${how}</span>
+      <span class="poster block leading-[0.86]" aria-hidden="true">${lines(phone, 'block lg:hidden')}${lines(tv, 'hidden lg:block')}</span>
+    </p>
+    <div id="how" class="origin-left">
+      <p class="poster mt-4 text-[min(9vh,11vw)] leading-[0.86] text-balance lg:mt-[2.5vh] lg:text-[min(9vh,4.6vw)]" aria-hidden="true">${how}</p>
+      ${note ? `<p class="mt-3 text-2xl font-bold lg:mt-[1.6vh] lg:text-[min(3.4vh,1.9vw)]">${note}</p>` : ''}`
+}
 
 // Everybody who takes part, their ball, and who is ahead.
 function standings({ entrants, turn }) {
   const ahead = leader({ entrants })
   const last = balls(state).length - 1
   return `<ul class="grid gap-2 lg:gap-[1vh]" style="--n:${Math.max(3, entrants.length)}">${entrants.map((e, i) => `
-    <li class="poster flex items-center justify-between gap-4 border-2 border-ink px-4 pt-[0.18em] pb-[0.1em] text-[min(2.6rem,calc(14dvh/var(--n)))] lg:px-6 lg:text-[min(13vh,calc(46vh/var(--n)))] ${i === turn ? 'bg-ink text-paper' : e === ahead ? 'bg-i' : 'bg-paper'}">
+    <li class="poster flex items-center justify-between gap-4 border-2 border-ink px-4 pt-[0.18em] pb-[0.1em] text-[min(2.6rem,calc(14dvh/var(--n)))] lg:px-6 lg:text-[min(13vh,calc(46vh/var(--n)),var(--most,100vw))] ${i === turn ? 'bg-ink text-paper' : e === ahead ? 'bg-i' : 'bg-paper'}">
       <span class="min-w-0 truncate pt-[0.06em]">${esc(e.name)}</span>
       <span ${e.n && i === last ? 'id="number"' : ''} class="shrink-0">${e.n ? `${LETTERS[column(e.n)]} ${e.n}` : i === turn ? '?' : '–'}</span>
     </li>`).join('')}</ul>`
@@ -204,36 +203,40 @@ function duel() {
     <div class="flex min-h-[4.5rem] lg:justify-end">${next ? `<button id="draw" data-do="draw" class="${primary} pointer-events-auto flex min-w-0 items-center justify-center gap-4 max-lg:w-full max-lg:text-2xl lg:max-2xl:px-5 lg:max-2xl:py-4 lg:max-2xl:text-xl" ${state.rolling ? 'disabled' : ''}><span class="truncate">${state.rolling ? t.rolling : esc(t.drawFor(next.name))}</span> ${state.rolling ? '' : kbd(t.keySpace)}</button>` : ''}</div>`
 }
 
+const stageOf = 'relative isolate flex min-h-[70dvh] flex-1 flex-wrap items-center justify-between gap-8 overflow-hidden p-5 lg:min-h-0 lg:flex-nowrap lg:p-12'
+
 // The end of a tie-break: the highest ball on top.
 function duelWin() {
   const { entrants, best } = state.duel
   const more = t.playOn[state.pattern]
   return `
-    <div id="won" class="relative isolate flex min-h-0 flex-1 flex-wrap items-center justify-between gap-6 overflow-hidden p-5 lg:flex-nowrap lg:px-8 ${COLORS[column(entrants[best].n)]}">
+    <div id="won" class="${stageOf} ${COLORS[column(entrants[best].n)]}">
+      ${backdrop(state.pattern)}
       <div class="min-w-0 flex-1">
-        <p id="winner" class="poster origin-left text-[15vw] leading-[0.86] text-balance break-words lg:text-[min(13vh,6.4vw)]">${esc(t.untied(entrants[best].name))}</p>
-        <div class="mt-7 flex flex-wrap gap-3">
+        ${headline(entrants[best].name, t.untied('').trim(), '27vw')}
+        <div class="mt-7 flex flex-wrap gap-3 lg:mt-[4vh]">
           ${more ? `<button data-do="playOn" class="${primary} flex items-center gap-4">${more} ${kbd('C')}</button>` : ''}
           <button data-do="newRound" class="${more ? secondary : primary} flex items-center gap-4">${t.newRound} ${kbd('N')}</button>
-        </div>
+        </div></div>
       </div>
-      <div class="w-full shrink-0 lg:w-[40%]">${standings({ entrants: [...entrants].sort((a, b) => b.n - a.n), turn: -1 })}</div>
+      <div class="w-full shrink-0 lg:w-[27vw] lg:[--most:4.4vw]">${standings({ entrants: [...entrants].sort((a, b) => b.n - a.n), turn: -1 })}</div>
     </div>`
 }
 
 function win() {
   const winners = currentWinners(state)
-  const size = ['', 'text-[15vw] lg:text-[min(13vh,6.4vw)]', 'text-[12vw] lg:text-[min(9vh,4.4vw)]'][winners.length] ?? 'text-[11vw] lg:text-[min(8vh,5vw)]'
+  const { names, how } = winnersParts(state)
+  const beside = ['', 'min(64vh, 31vw)', '(2 * min(46vh, 17vw) + 0.75rem)'][winners.length] ?? '0rem'
   return `
-    <div id="won" class="relative isolate flex min-h-0 flex-1 flex-wrap items-center justify-between gap-6 overflow-hidden p-5 lg:flex-nowrap lg:px-8 ${COLORS[column(state.called.at(-1))]}">
+    <div id="won" class="${stageOf} ${COLORS[column(state.called.at(-1))]}">
+      ${backdrop(state.pattern)}
       <div class="min-w-0 flex-1">
-        <p id="winner" class="poster origin-left ${size} leading-[0.86] text-balance break-words">${esc(winnersText(state))}</p>
-        ${tied() ? `<p class="mt-5 text-2xl font-bold lg:text-[min(4vh,2.2vw)]">${t.tied}</p>` : ''}
-        <div class="mt-7 flex flex-wrap gap-3">
+        ${headline(names, how, beside, tied() ? t.tied : t.after(state.called.length))}
+        <div class="mt-7 flex flex-wrap gap-3 lg:mt-[4vh]">
           ${tied() ? `<button data-do="untie" class="${primary} flex items-center gap-4">${t.untie} ${kbd(t.keySpace)}</button>`
             : t.playOn[state.pattern] ? `<button data-do="playOn" class="${primary} flex items-center gap-4">${t.playOn[state.pattern]} ${kbd('C')}</button>` : ''}
           <button data-do="newRound" class="${tied() || t.playOn[state.pattern] ? secondary : primary} flex items-center gap-4">${t.newRound} ${kbd('N')}</button>
-        </div>
+        </div></div>
       </div>
       ${winners.length < 3 ? `<div class="flex shrink-0 gap-3 max-lg:flex-wrap">${winners.map(winnerCard).join('')}</div>` : ''}
     </div>`
@@ -245,7 +248,7 @@ function call() {
   const before = rolling ? called.slice(-3) : called.slice(-4, -1)
   return `
     <div>
-      <p class="text-xl max-lg:absolute max-lg:inset-x-5 max-lg:top-3 max-lg:flex max-lg:justify-between"><b class="inline-flex items-center gap-2">${t.aim[pattern]}${goalIcon(pattern, 'size-6')}</b><br class="max-lg:hidden" /> ${t.called(called.length)}</p>
+      <p class="text-xl lg:text-[min(3.2vh,1.8vw)] lg:leading-snug max-lg:absolute max-lg:inset-x-5 max-lg:top-3 max-lg:flex max-lg:justify-between"><b class="inline-flex items-center gap-2">${t.aim[pattern]}${goalIcon(pattern, 'size-[1.2em]')}</b><br class="max-lg:hidden" /> ${t.called(called.length)}</p>
       <p class="poster flex gap-5 text-4xl whitespace-nowrap [word-spacing:0.08em] lg:hidden">${before.reverse().map((n) => `<span>${LETTERS[column(n)]} ${n}</span>`).join('')}</p>
     </div>
     <p aria-live="assertive" class="poster flex h-[0.8em] origin-left items-center gap-[0.1em] text-[min(38vw,24dvh)] lg:origin-right lg:justify-end lg:text-[min(52vh,18vw)] xl:text-[min(52vh,21.5vw)]">
@@ -280,7 +283,7 @@ function render() {
   $('voice').ariaPressed = voice
   $('music').ariaPressed = music && voice
   $('cageview').hidden = !playing || (paused && !versus)
-  $('board').hidden = !playing || versus
+  $('board').hidden = !playing || versus || paused // a win has the stage to itself
   setHTML($('scene'), !playing ? lobby() : versus ? '' : state.duel ? duelWin() : paused ? win() : '')
   setHTML($('board'), playing ? board() : '')
   if (versus) {
@@ -299,11 +302,11 @@ function render() {
 
   const list = playing ? [...players].sort((a, b) => a.waiting - b.waiting || a.left - b.left || a.name.localeCompare(b.name)) : players
   setHTML($('players'), list.map((p) => `
-    <li class="flex items-center gap-2 border-b-2 border-ink pl-5 text-xl ${playing && p.left <= 1 ? 'bg-i' : ''}">
+    <li class="group relative flex items-center gap-2 border-b-2 border-ink pl-5 text-xl ${list.length < 13 ? 'lg:text-[max(1.25rem,min(2.7vh,1.45vw))]' : ''} ${playing && p.left <= 1 ? 'bg-i' : ''}">
       <span class="min-w-0 truncate py-2.5 font-bold ${p.online ? '' : 'text-faint'}">${esc(p.name)}</span>
-      ${p.wins && !dueling() ? `<span class="shrink-0 text-base" aria-label="${p.wins} ${t.wins}">★${p.wins}</span>` : ''}
-      <span class="ml-auto flex shrink-0 items-center gap-2 text-base">${!p.online ? t.asleep : p.waiting ? t.waits : playing ? (p.left ? t.toGoShort(p.left) : t.ready) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
-      <button data-kick="${p.id}" data-name="${esc(p.name)}" aria-label="${t.remove} ${esc(p.name)}" class="shrink-0 self-stretch px-3">✕</button>
+      ${p.wins && !dueling() && !tied() ? `<span class="shrink-0 text-[0.8em]" aria-label="${p.wins} ${t.wins}">★${p.wins}</span>` : ''}
+      <span class="ml-auto flex shrink-0 items-center gap-2 text-[0.8em] lg:pr-4">${!p.online ? t.asleep : p.waiting ? t.waits : playing ? (p.left ? t.toGoShort(p.left) : t.ready) : ''}${playing && p.near && p.online ? lineIcon(p.near) : ''}</span>
+      <button data-kick="${p.id}" data-name="${esc(p.name)}" aria-label="${t.remove} ${esc(p.name)}" class="shrink-0 self-stretch px-3 lg:absolute lg:inset-y-0 lg:right-0 lg:bg-ink lg:text-paper lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100">✕</button>
     </li>`).join('') || `<li class="px-5 py-3 text-xl">${t.nobody}</li>`)
 }
 
@@ -339,59 +342,39 @@ function flyIn() {
   ], { duration: 520, easing: 'cubic-bezier(.2,.7,.3,1)' })
 }
 
-// Paper dots in the five colours, once, behind the name and the card.
+// The letters slam down, and when they lift the card fills up and the name lands.
 // `joined`: somebody else has the same number, which changes the screen but not the music.
+let opens = 0
 function celebrate(joined = false) {
   const w = state.duel ? null : currentWinners(state)[0]
-  const last = w ? (w.cells.length - 1) * beat(w) : 0
   const way = w?.pattern === 'line' ? direction(w.cells) : 'full'
-  const hit = still.matches ? 0 : last + 290
+  const now = performance.now()
   if (!joined) {
+    // The end of a tie-break has had its suspense, so the name comes at once.
+    opens = now + (w ? curtain($('stage'), () => sound.stamp()) : 0)
+    const hit = calm() || !w ? 0 : SLAM_MS
     track.setMood('party', hit / 1000 + 1.95)
     setTimeout(() => {
       track.sting('bingo')
       if (speaks()) track.say(state.duel ? 'tie-win' : `bingo-${way}`)
     }, hit)
   }
-  if (still.matches) return
-  if (w) w.cells.forEach((_, i) => setTimeout(() => sound.clack(6), i * beat(w)))
-  if (!joined) $('winner')?.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(0.97)', opacity: 1, offset: 0.7 }, { transform: 'none' }], { delay: last + 120, duration: 260, easing: 'ease-in', fill: 'backwards' })
-  setTimeout(sound.stamp, hit)
   const room = $('won')
-  if (!room) return
+  if (!room || calm()) return
+  const open = Math.max(0, opens - now)
+  const last = open + (w ? (w.cells.length - 1) * beat(w) : 0)
+  room.style.setProperty('--open', `${open}ms`)
+  // Nothing shows between the falling letters.
+  if (open) for (const el of room.children) el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: Math.min(open, OPEN_MS - 200) })
+  if (w) w.cells.forEach((_, i) => setTimeout(() => sound.clack(6), open + i * beat(w)))
+  stamp($('winner'), last + 120)
+  stamp($('how'), last + 330)
+  setTimeout(sound.stamp, last + 290)
   if (w?.pattern === 'line') beam(room, last)
-  const paper = Object.assign(document.createElement('div'), { className: 'pointer-events-none absolute inset-0 -z-10 overflow-hidden' })
-  paper.setAttribute('aria-hidden', 'true')
-  room.prepend(paper)
-  const { width, height } = room.getBoundingClientRect()
-  const colours = [...COLORS.filter((c) => !room.classList.contains(c)), 'bg-paper']
-  // For a line the paper is fired from both ends of it; a full card gets a downpour.
+  hop(room, last + 900)
   const ends = { row: [[0, 0.5], [1, 0.5]], column: [[0.72, 0], [0.72, 1]], diagonal: w?.cells[0] ? [[1, 0], [0, 1]] : [[0, 0], [1, 1]] }[way]
-  const falls = Array.from({ length: ends ? 120 : 110 }, (_, i) => {
-    const size = 12 + Math.random() * 26
-    const dot = Object.assign(document.createElement('i'), { className: `absolute top-0 left-0 rounded-full border-2 border-ink ${colours[i % colours.length]}` })
-    Object.assign(dot.style, { width: `${size}px`, height: `${size}px` })
-    paper.append(dot)
-    const flips = 2 + Math.random() * 4
-    if (ends) {
-      const [ex, ey] = ends[i % 2]
-      const x = ex * width - (ex ? 0 : size)
-      const y = ey * height - (ey ? 0 : size)
-      const mx = x + (width * (0.5 - ex) * 2) * Math.random() * 0.8 + (Math.random() - 0.5) * width * (way === 'column' ? 0.7 : 0.1)
-      const my = y + height * (0.5 - ey) * 2 * Math.random() * 0.8 + (Math.random() - 0.5) * height * (way === 'row' ? 0.9 : 0.2)
-      return dot.animate(
-        [{ transform: `translate(${x}px, ${y}px)`, easing: 'cubic-bezier(.1,.7,.3,1)' }, { transform: `translate(${mx}px, ${my}px) rotateX(${flips / 2}turn)`, offset: 0.35, easing: 'cubic-bezier(.5,0,.9,.7)' }, { transform: `translate(${mx + (Math.random() - 0.5) * 120}px, ${height + 40}px) rotateX(${flips}turn)` }],
-        { delay: last + 150 + Math.random() * 260 + (i > 70 ? 650 : 0), duration: 2100 + Math.random() * 1000, fill: 'both' },
-      ).finished
-    }
-    const x = Math.random() * width
-    const drift = (Math.random() - 0.5) * 160
-    return dot.animate(
-      [{ transform: `translate(${x}px, ${-size - 10}px) rotateX(0)` }, { transform: `translate(${x + drift}px, ${height + 10}px) rotateX(${flips}turn) rotateZ(${drift}deg)` }],
-      { delay: last + 250 + Math.random() * 1300, duration: 1700 + Math.random() * 1500, easing: 'cubic-bezier(.3,.2,.7,.8)', fill: 'both' },
-    ).finished
-  })
-  Promise.allSettled(falls).then(() => paper.remove())
+  burst(room, { ends, way, delay: last + 150, count: ends ? 120 : 170 })
+  drizzle(room, last + 2500, 24)
 }
 
 // The winning line of every card on show runs on past it, right across the stage.
@@ -553,6 +536,7 @@ const onState = withReveal((n) => cage.eject(n), (next) => {
   if (!next.duel) verdict = false
   state = next
   render()
+  if (before && (before.round !== next.round || !next.paused)) clearCurtain()
   if (before && before.round !== next.round) quiet()
   if (won || (joined && !next.duel)) celebrate(joined)
   else if (!before) track.setMood(dueling() ? 'tense' : next.paused ? 'party' : 'calm')
