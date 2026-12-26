@@ -1,12 +1,22 @@
 @import "tailwindcss";
 @import "@fontsource-variable/sofia-sans/wght.css";
 
+/* Text waits for its typeface instead of showing in another one first, which made it jump. Both are preloaded in vite.config.js.
+   This is the Latin part of the import above once more; the last one written wins. */
+@font-face {
+  font-family: "Sofia Sans Variable";
+  src: url("@fontsource-variable/sofia-sans/files/sofia-sans-latin-wght-normal.woff2") format("woff2-variations");
+  font-weight: 1 1000;
+  font-display: block;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* The size and height are set so that two digits fit a fifth of a phone and capitals sit in the middle of their line. */
 @font-face {
   font-family: "Lilita One";
   src: url("@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2") format("woff2");
   font-weight: 900; /* its only weight; saying so stops browsers from thickening it */
-  font-display: swap;
+  font-display: block;
   size-adjust: 85.2%;
   ascent-override: 102.2%;
   descent-override: 38.6%;
