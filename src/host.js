@@ -134,7 +134,7 @@ async function pullLever() {
   lever.addEventListener('click', (e) => dragged && e.stopPropagation())
 }
 
-const qr = (size) => `<img src="/qr.svg?u=${encodeURIComponent(state.joinUrl)}" alt="QR code: ${esc(state.joinUrl)}" class="${size}" />`
+const qr = (size) => `<img src="/qr.svg?u=${encodeURIComponent(state.joinUrl)}" alt="QR code: ${esc(state.joinUrl)}" class="aspect-square ${size}" />`
 const address = () => esc(state.joinUrl.replace(/^https?:\/\//, ''))
 
 function lobby() {
